@@ -160,37 +160,27 @@ def main(args):
     # Load model
     logger.info(f"Loading model from: {args.checkpoint}")
     
-    is_bayesian = config.model_name == 'TumorNet34Bayes'
-    
-    if config.model_name == 'BaselineResNet34':
-        model = BaselineResNet34(
-            in_channels=3,
-            num_classes=config['model']['num_classes'],
-            dropout_p=config['model']['dropout_p'],
-            pretrained=False  # Loading trained weights
-        )
-    elif config.model_name == 'TumorNet34Bayes':
-        model = TumorNet34Bayes(
-            dropout_p=config['model']['dropout_p'],
-            num_classes=config['model']['num_classes']
-        )
-    else:
-        raise ValueError(f"Unknown model: {config.model_name}")
+    # Create model
+    model = create_model(
+        model_name=config.model_name,
+        num_classes=config['model']['num_classes'],
+        dropout_p=config['model']['dropout_p'],
+        pretrained=False,  # Loading trained weights
+        in_channels=3
+    )
     
     # Load checkpoint
-    checkpoint = torch.load(args.checkpoint, map_location=device)
-    
-    if 'model_state_dict' in checkpoint:
-        model.load_state_dict(checkpoint['model_state_dict'])
-        logger.info(f"Loaded checkpoint from epoch {checkpoint.get('epoch', 'unknown')}")
-    else:
-        model.load_state_dict(checkpoint)
+    checkpoint_info = load_checkpoint(model, args.checkpoint, device)
+    logger.info(f"Loaded checkpoint from epoch {checkpoint_info['epoch']}")
     
     model = model.to(device)
     model.eval()
     
+    # Check if Bayesian model
+    is_bayesian_flag = is_bayesian_model(config.model_name)
+    
     # Run evaluation
-    results = evaluate_model(model, test_loader, device, is_bayesian)
+    results = evaluate_model(model, test_loader, device, is_bayesian_flag)
     
     # Compute metrics
     logger.info("\nComputing metrics...")

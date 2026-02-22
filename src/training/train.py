@@ -22,7 +22,7 @@ sys.path.insert(0, str(project_root))
 
 from src.config import load_config
 from src.data import create_dataloaders, get_train_transforms, get_val_transforms
-from src.models import BaselineResNet34, TumorNet34Bayes
+from src.models import create_model
 from src.training.trainer import Trainer
 from src.training.losses import create_loss_function, compute_pos_weight
 from src.utils.seed import set_seed
@@ -98,21 +98,14 @@ def main(args):
     # Create model
     logger.info(f"Creating model: {config.model_name}")
     
-    if config.model_name == 'BaselineResNet34':
-        model = BaselineResNet34(
-            in_channels=3,
-            num_classes=config['model']['num_classes'],
-            dropout_p=config['model']['dropout_p'],
-            freeze_backbone=config['model'].get('freeze_backbone', False),
-            pretrained=True
-        )
-    elif config.model_name == 'TumorNet34Bayes':
-        model = TumorNet34Bayes(
-            dropout_p=config['model']['dropout_p'],
-            num_classes=config['model']['num_classes']
-        )
-    else:
-        raise ValueError(f"Unknown model: {config.model_name}")
+    model = create_model(
+        model_name=config.model_name,
+        num_classes=config['model']['num_classes'],
+        dropout_p=config['model']['dropout_p'],
+        freeze_backbone=config['model'].get('freeze_backbone', False),
+        pretrained=True,
+        in_channels=3
+    )
     
     model = model.to(device)
     logger.info(f"Model created with {model.get_num_params():,} trainable parameters")
