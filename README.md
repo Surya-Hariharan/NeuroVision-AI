@@ -1,18 +1,209 @@
 # 🧠 NeuroVision AI - Brain Tumor Classification
 
-A research-grade deep learning framework for 2D brain tumor classification with uncertainty quantification and interpretability.
+**Research-grade deep learning framework for 2D brain tumor tissue detection with patient-level splits and TAR-based labeling.**
+
+[![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-ee4c2c.svg)](https://pytorch.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+---
 
 ## 🎯 Overview
 
-NeuroVision AI provides a modular, reproducible pipeline for training and evaluating Bayesian deep learning models on medical brain imaging data. The framework emphasizes:
+NeuroVision AI provides a clean, modular pipeline for training and evaluating deep learning models on brain MRI data. The framework emphasizes:
 
-- **Uncertainty Quantification**: Monte Carlo Dropout for epistemic and aleatoric uncertainty estimation
-- **Interpretability**: Grad-CAM++ visual explanations for model predictions
-- **Fair Comparison**: Baseline ResNet34 alongside advanced Bayesian models
-- **Reproducibility**: Config-driven experiments with deterministic training
-- **Research-Grade Code**: Clean modular architecture suitable for publication
+- **Patient-Level Splits**: Prevents data leakage with proper train/val/test separation
+- **TAR-Based Labeling**: Tumor Area Ratio ≥ 1% for tissue-level detection
+- **3-Slice Stacking**: Pseudo-3D input (3-channel) from consecutive axial slices
+- **Deterministic Baseline**: ResNet34 with reproducible training
+- **Modular Architecture**: Clean separation for future extensions (Bayesian layers, attention)
+- **Research-Grade Code**: Publication-ready with comprehensive documentation
+
+---
 
 ## 📁 Project Structure
+
+```
+NeuroVision AI/
+│
+├── data/
+│   ├── raw/                      # Raw BraTS dataset
+│   ├── processed/                # Preprocessed slices
+│   │   ├── train/
+│   │   ├── val/
+│   │   ├── test/
+│   │   └── metadata.csv          # Slice metadata with TAR values
+│   └── splits.json               # Patient-level split assignments
+│
+├── src/
+│   ├── config.py                 # Configuration management
+│   │
+│   ├── data/
+│   │   ├── extract_slices.py    # Preprocessing pipeline (documentation)
+│   │   ├── dataset.py           # PyTorch Dataset for slices
+│   │   └── transforms.py        # Augmentation pipelines
+│   │
+│   ├── models/
+│   │   ├── resnet_baseline.py   # Baseline ResNet34
+│   │   └── bayesian_resnet.py   # Bayesian ResNet34 (optional)
+│   │
+│   ├── training/
+│   │   ├── train.py             # Main training script
+│   │   ├── evaluate.py          # Evaluation script
+│   │   ├── trainer.py           # Training loop class
+│   │   └── losses.py            # Loss functions (Focal, BCE, Bayesian)
+│   │
+│   ├── evaluation/
+│   │   ├── metrics.py           # Classification & calibration metrics
+│   │   └── gradcam.py           # Grad-CAM++ visualization
+│   │
+│   ├── uncertainty/             # MC Dropout utilities (optional)
+│   │   └── monte_carlo.py
+│   │
+│   └── utils/
+│       ├── seed.py              # Reproducibility utilities
+│       └── logger.py            # Logging & checkpointing
+│
+├── configs/
+│   ├── baseline.yaml            # Baseline ResNet34 config
+│   └── default.yaml             # Bayesian ResNet34 config
+│
+├── experiments/                  # Experiment outputs
+│   └── baseline/
+│
+├── notebooks/                    # Jupyter notebooks
+│   └── 2D/
+│
+├── results/                      # Evaluation results
+│
+├── requirements.txt
+└── README.md
+```
+
+---
+
+## 🚀 Quick Start
+
+### Installation
+
+```bash
+# Clone repository
+git clone https://github.com/Surya-Hariharan/NeuroVision-AI.git
+cd NeuroVision-AI
+
+# Create virtual environment
+python -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+
+# Install dependencies
+pip install -r requirements.txt
+```
+
+### Dependencies
+
+Core requirements:
+```
+torch>=2.0.0
+torchvision>=0.15.0
+numpy>=1.24.0
+scikit-learn>=1.3.0
+albumentations>=1.3.0
+opencv-python>=4.8.0
+pyyaml>=6.0
+tqdm>=4.65.0
+```
+
+---
+
+## 📊 Data Preparation
+
+### Expected Data Format
+
+The preprocessing pipeline extracts 2D slices from 3D BraTS volumes:
+
+```
+data/processed/
+├── train/
+│   ├── BraTS2021_01417_slice_001.npy   # Shape: (224, 224, 3)
+│   ├── BraTS2021_01417_slice_002.npy
+│   └── ...
+├── val/
+├── test/
+└── metadata.csv
+```
+
+### Preprocessing Pipeline
+
+The `src/data/extract_slices.py` documents the full pipeline:
+
+1. **Patient-Level Splitting**: Load `splits.json` for train/val/test assignments
+2. **Slice Extraction**: Extract 2D axial slices from FLAIR volumes
+3. **TAR Calculation**: Compute Tumor Area Ratio for each slice
+4. **Binary Labeling**: Label = 1 if TAR ≥ 1%, else 0
+5. **3-Slice Stacking**: Stack consecutive slices as channels [i-1, i, i+1]
+6. **Normalization**: Intensity normalization
+7. **Save**: Write .npy files with metadata
+
+---
+
+## 🎓 Training
+
+### Train Baseline Model
+
+```bash
+python -m src.training.train --config configs/baseline.yaml
+```
+
+### Configuration
+
+Edit `configs/baseline.yaml`:
+
+```yaml
+experiment_name: "baseline_resnet34"
+seed: 42
+
+model:
+  name: "BaselineResNet34"
+  num_classes: 1
+  dropout_p: 0.4
+
+training:
+  batch_size: 16
+  epochs: 20
+  learning_rate: 0.0001
+  loss:
+    type: "focal"              # or "weighted_bce" with class weights
+    focal_alpha: 1.0
+    focal_gamma: 2.0
+```
+
+### Outputs
+
+Training produces:
+- **Checkpoints**: `experiments/baseline_resnet34/checkpoints/`
+- **Logs**: `experiments/baseline_resnet34/logs/`
+- **Metrics**: Saved as JSON
+
+---
+
+## 📈 Evaluation
+
+### Evaluate Trained Model
+
+```bash
+python -m src.training.evaluate \
+    --checkpoint experiments/baseline/checkpoints/best_model.pth \
+    --config configs/baseline.yaml \
+    --test-data data/processed/X_test.npy \
+    --test-labels data/processed/y_test.npy
+```
+
+### Metrics Computed
+
+- **Classification**: Accuracy, Precision, Recall, F1, AUC-ROC
+- **Calibration**: Expected Calibration Error (ECE), Maximum Calibration Error (MCE)
+
+---
 
 ```
 NeuroVision AI/
@@ -99,11 +290,131 @@ data/
 └── val/
     ├── X_val.npy
     └── y_val.npy
+---
+
+## 🧪 Models
+
+### Baseline ResNet34
+
+Standard deterministic model:
+- **Backbone**: ResNet34 (ImageNet pretrained)
+- **Classifier**: 3-layer MLP with dropout
+- **Loss**: Focal Loss or Weighted BCE
+- **Output**: Binary classification logits
+
+**Usage**:
+```python
+from src.models import BaselineResNet34
+
+model = BaselineResNet34(
+    in_channels=3,
+    num_classes=1,
+    dropout_p=0.4,
+    pretrained=True
+)
 ```
 
-Update data paths in your config file (`configs/default.yaml` or `configs/baseline.yaml`).
+### Bayesian ResNet34 (Optional)
 
-### 2. Training
+Advanced model with uncertainty quantification:
+- **Variational Bayesian Convolutions**: Weight uncertainty
+- **Spatial Attention**: Multi-head attention with positional encoding
+- **Aleatoric Uncertainty**: Separate head for data uncertainty
+- **MC Dropout**: Epistemic uncertainty estimation
+
+---
+
+## 🔧 Key Features
+
+### 1. Reproducibility
+
+Full reproducibility with deterministic training:
+
+```python
+from src.utils import set_seed
+
+set_seed(42, deterministic=True)  # Exact reproducibility
+```
+
+### 2. Class-Weighted Loss
+
+Handle class imbalance:
+
+```yaml
+training:
+  loss:
+    type: "weighted_bce"
+```
+
+### 3. Modular Architecture
+
+Clean separation enables easy extensions:
+- Add Bayesian layers to baseline
+- Integrate attention mechanisms
+- Swap loss functions
+- Modify augmentation pipelines
+
+### 4. Configuration Management
+
+Centralized configuration:
+
+```python
+from src.config import load_config
+
+config = load_config('configs/baseline.yaml')
+config.create_directories()
+```
+
+---
+
+## 📝 Scientific Approach
+
+### Patient-Level Splits
+
+Prevents data leakage:
+- All slices from one patient stay in one split
+- Defined in `data/splits.json`
+- Maintains distribution across anatomical variations
+
+### TAR-Based Labeling
+
+Tumor Area Ratio (TAR):
+```
+TAR = (tumor pixels / total pixels) × 100%
+Label = 1 if TAR ≥ 1%, else 0
+```
+
+### 3-Slice Stacking
+
+Pseudo-3D context:
+- Center slice with adjacent slices: [i-1, i, i+1]
+- Provides limited 3D context
+- Compatible with 2D architectures
+
+---
+
+## 📄 License
+
+MIT License - see [LICENSE](LICENSE) file.
+
+---
+
+## 🤝 Contributing
+
+Contributions welcome! Fork the repository, create a feature branch, and open a Pull Request.
+
+---
+
+## 📧 Contact
+
+**Repository**: [github.com/Surya-Hariharan/NeuroVision-AI](https://github.com/Surya-Hariharan/NeuroVision-AI)
+
+For questions, open an issue on GitHub.
+
+---
+
+**Built with PyTorch** 🔥 | **Research-Grade** 🎓 | **Modular & Extensible** 🔧
+
 
 Train the Bayesian model:
 
