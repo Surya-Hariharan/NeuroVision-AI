@@ -1,12 +1,16 @@
-# 🧠 NEUROVISION AI - COMPREHENSIVE ARCHITECTURAL AUDIT REPORT
+# 🧠 NeuroVision AI - Brain Tumor Classification
 
-## EXECUTIVE SUMMARY
+A research-grade deep learning framework for 2D brain tumor classification with uncertainty quantification and interpretability.
 
-**Project Scope**: Brain tumor detection and segmentation system combining 2D classification and 3D volumetric segmentation.
+## 🎯 Overview
 
-**Sophistication Level**: Advanced research-grade implementation with production deployment considerations.
+NeuroVision AI provides a modular, reproducible pipeline for training and evaluating Bayesian deep learning models on medical brain imaging data. The framework emphasizes:
 
-**Overall Assessment**: This is a **highly sophisticated, well-architected system** with advanced ML techniques, but it has significant **deployment maturity gaps** and **architectural inconsistencies**.
+- **Uncertainty Quantification**: Monte Carlo Dropout for epistemic and aleatoric uncertainty
+- **Interpretability**: Grad-CAM++ visual explanations
+- **Fair Comparison**: Baseline ResNet34 alongside advanced Bayesian models
+- **Reproducibility**: Config-driven experiments with deterministic training
+- **Research-Grade Code**: Clean modular architecture suitable for publication
 
 ---
 

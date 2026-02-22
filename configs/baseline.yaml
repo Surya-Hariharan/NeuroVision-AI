@@ -1,0 +1,81 @@
+# Baseline Configuration for Brain Tumor Classification
+# Model: BaselineResNet34 (Standard ResNet34)
+
+# Experiment settings
+experiment_name: "baseline_resnet34"
+seed: 42
+deterministic: false
+
+# Model architecture
+model:
+  name: "BaselineResNet34"
+  dropout_p: 0.4
+  num_classes: 1
+  freeze_backbone: false
+
+# Data settings (same as Bayesian model for fair comparison)
+data:
+  root_dir: "data/processed"
+  train_data: "X_train.npy"
+  train_labels: "y_train.npy"
+  val_data: "X_val.npy"
+  val_labels: "y_val.npy"
+  img_size: 224
+  num_workers: 0
+
+# Training hyperparameters (same as Bayesian model)
+training:
+  batch_size: 16
+  epochs: 20
+  learning_rate: 0.0001
+  weight_decay: 0.0001
+  optimizer: "AdamW"
+  
+  # Loss function (standard focal loss)
+  loss:
+    type: "focal"
+    focal_alpha: 1.0
+    focal_gamma: 2.0
+  
+  # Learning rate scheduler
+  scheduler:
+    type: "CosineAnnealingWarmRestarts"
+    T_0: 5
+    T_mult: 2
+    eta_min: 0.000001
+  
+  # Mixed precision training
+  use_amp: true
+  
+  # Early stopping
+  early_stopping:
+    patience: 6
+    min_delta: 0.0001
+    metric: "val_auc"
+    mode: "max"
+
+# Augmentation (same as Bayesian model)
+augmentation:
+  elastic_transform: true
+  rotation_limit: 15
+  shift_limit: 0.05
+  scale_limit: 0.1
+  brightness_contrast: true
+  gaussian_noise: true
+
+# Evaluation (no Bayesian uncertainty)
+evaluation:
+  mc_dropout_samples: 20  # For MC Dropout baseline
+  compute_calibration: true
+  calibration_bins: 15
+  generate_gradcam: true
+  save_predictions: true
+
+# Paths
+paths:
+  checkpoints_dir: "results/checkpoints"
+  logs_dir: "experiments"
+  visualization_dir: "results/visualizations"
+
+# Device
+device: "cuda"
