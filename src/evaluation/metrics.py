@@ -122,6 +122,44 @@ def compute_calibration(
     return float(ece), bin_accuracies, bin_confidences, bin_counts
 
 
+def compute_calibration_metrics(
+    labels: np.ndarray,
+    probs: np.ndarray,
+    n_bins: int = 15
+) -> Dict[str, float]:
+    """
+    Compute calibration metrics as a dictionary
+    
+    Convenience wrapper around compute_calibration() that returns
+    metrics in dictionary format for easy logging.
+    
+    Args:
+        labels: Ground truth labels (N,)
+        probs: Predicted probabilities (N,)
+        n_bins: Number of bins for calibration
+        
+    Returns:
+        Dictionary with 'ece' and 'mce' (Maximum Calibration Error)
+    """
+    ece, bin_accuracies, bin_confidences, bin_counts = compute_calibration(
+        probs, labels, n_bins
+    )
+    
+    # Compute Maximum Calibration Error (MCE)
+    # MCE is the worst-case calibration error across all bins
+    valid_bins = bin_counts > 0
+    if valid_bins.sum() > 0:
+        bin_errors = np.abs(bin_accuracies[valid_bins] - bin_confidences[valid_bins])
+        mce = float(bin_errors.max())
+    else:
+        mce = 0.0
+    
+    return {
+        'ece': float(ece),
+        'mce': float(mce)
+    }
+
+
 def compute_optimal_threshold(
     labels: np.ndarray,
     probs: np.ndarray,
