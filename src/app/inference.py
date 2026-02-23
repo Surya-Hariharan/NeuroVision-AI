@@ -99,14 +99,14 @@ class BrainTumorInference:
         
         Uses same preprocessing as validation (no augmentation).
         
-        NOTE: Training data (.npy files) is pre-normalized during slice extraction
-        with ImageNet mean/std. For inference on new images, we assume they are
-        already normalized or in the same range as training data (~[-3, +3]).
+        NOTE: Training data (.npy files) is pre-normalized using per-volume z-score.
+        For inference on new images, they should be z-score normalized to match
+        training data distribution (mean≈0, std≈1, range≈[-5, +5]).
         """
         return A.Compose([
             A.Resize(self.img_size, self.img_size),
-            # NOTE: No normalization here - data should already be normalized
-            # If working with raw images, normalize BEFORE calling this
+            # NOTE: No normalization here - data should already be z-score normalized
+            # If working with raw images, apply z-score normalization before calling this
             ToTensorV2(),
         ])
     
@@ -114,13 +114,12 @@ class BrainTumorInference:
         """
         Preprocess image for inference
         
-        IMPORTANT: This method expects images to be in the same format as training data:
-        - Float32 arrays already normalized with ImageNet mean/std
-        - Value range: approximately [-3, +3]
+        IMPORTANT: This method expects images in the same format as training data:
+        - Float32 arrays z-score normalized (mean≈0, std≈1)
+        - Value range: approximately [-5, +5]
         
-        If working with raw uint8 images [0, 255], you must normalize them first:
-            normalized = (image / 255.0 - mean) / std
-        where mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]
+        If working with raw uint8 images [0, 255], z-score normalization is applied:
+            normalized = (image - image.mean()) / (image.std() + 1e-8)
         
         Args:
             image: Input image (file path, numpy array, or PIL Image)
@@ -135,7 +134,7 @@ class BrainTumorInference:
             # Check if it's a pre-normalized .npy file
             if image_path.suffix == '.npy':
                 image = np.load(image_path)
-                # Expected to be (C, H, W) or (H, W, C) float32
+                # Expected to be (C, H, W) or (H, W, C) float32, already z-score normalized
             else:
                 # Load as PIL Image (will need normalization)
                 image = Image.open(image).convert('RGB')
@@ -143,25 +142,25 @@ class BrainTumorInference:
         # Convert PIL Image to numpy array
         if isinstance(image, Image.Image):
             image = np.array(image)
-            # This will be uint8 [0, 255] - needs normalization!
-            print("WARNING: Loading uint8 image. Applying ImageNet normalization on-the-fly.")
+            # This will be uint8 [0, 255] - needs z-score normalization!
+            print("WARNING: Loading uint8 image. Applying z-score normalization on-the-fly.")
             print("For production use, pre-normalize your images to match training data format.")
             
-            # Apply ImageNet normalization
-            image = image.astype(np.float32) / 255.0
-            mean = np.array([0.485, 0.456, 0.406])
-            std = np.array([0.229, 0.224, 0.225])
-            image = (image - mean) / std
+            # Convert to float and apply z-score normalization
+            image = image.astype(np.float32)
+            mean = image.mean()
+            std = image.std()
+            image = (image - mean) / (std + 1e-8)
         
         # Ensure image is float32
         if image.dtype != np.float32:
             image = image.astype(np.float32)
         
-        # Handle grayscale images
+        # Handle grayscale images (duplicate to 3 channels)
         if len(image.shape) == 2:
             image = np.stack([image] * 3, axis=-1)
         
-        # Apply transforms (resize + tensor conversion only, no normalization)
+        # Apply transforms (resize + tensor conversion only, no additional normalization)
         transformed = self.transform(image=image)
         tensor = transformed['image']
         
@@ -190,13 +189,18 @@ class BrainTumorInference:
         tensor = self.preprocess_image(image).to(self.device)
         
         # Runtime assertion: verify input is in expected normalized range
+        input_min, input_max = tensor.min().item(), tensoz-score normalized range
         input_min, input_max = tensor.min().item(), tensor.max().item()
+        input_mean = tensor.mean().item()
         
-        # Expected range for ImageNet-normalized data: approximately [-3, +3]
-        if input_min < -5 or input_max > 5:
-            print(f"WARNING: Input tensor range [{input_min:.3f}, {input_max:.3f}] is outside expected bounds [-5, +5].")
-            print("This may indicate a normalization mismatch. Expected ImageNet-normalized range ~[-3, +3].")
+        # Expected for z-score normalized data: mean≈0, range approximately [-5, +5]
+        if input_min < -6 or input_max > 6:
+            print(f"WARNING: Input tensor range [{input_min:.3f}, {input_max:.3f}] is outside expected bounds [-6, +6].")
+            print("This may indicate a normalization mismatch. Expected z-score normalized range ~[-5, +5].")
         
+        if abs(input_mean) > 1.0:
+            print(f"WARNING: Input tensor mean {input_mean:.3f} is far from 0.")
+            print("Expected z-score normalized data with mean≈0
         # Safety check for NaN values
         if torch.isnan(tensor).any():
             raise ValueError("NaN detected in input tensor. Check preprocessing pipeline.")

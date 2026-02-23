@@ -5,44 +5,48 @@ This module documents the preprocessing pipeline for extracting 2D slices
 from 3D brain MRI volumes with patient-level train/val/test splits.
 
 ===============================================================================
-NORMALIZATION PIPELINE (CRITICAL)
+MRI NORMALIZATION STRATEGY (CRITICAL)
 ===============================================================================
 
-The preprocessing pipeline applies ImageNet normalization to ensure compatibility
-with pretrained ResNet models. This normalization is applied ONCE during slice
-extraction and saved in the .npy files.
+MRI slices are z-score normalized per volume. No ImageNet normalization applied.
+
+Rationale:
+- MRI intensity distributions differ fundamentally from natural RGB images
+- ImageNet statistics (mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
+  are designed for RGB natural images, NOT medical imaging
+- Z-score normalization provides consistent intensity scaling across volumes
+- ResNet can fine-tune naturally on domain-specific normalized data
 
 Step-by-step normalization process:
 
 1. Load raw FLAIR volume from NIfTI file (values vary by scanner/sequence)
 
-2. Per-volume intensity normalization:
-   normalized = (volume - volume.min()) / (volume.max() - volume.min() + ε)
+2. Per-volume z-score normalization (ONLY on foreground voxels):
+   mask = volume > 0
+   mean = volume[mask].mean()
+   std = volume[mask].std()
+   volume[mask] = (volume[mask] - mean) / (std + 1e-8)
    
-   Result: values in range [0, 1]
+   Result: values centered at 0, std=1, typically in range [-5, +5]
+   Background voxels remain 0 (no normalization applied)
 
 3. Extract 2D slice and create 3-channel pseudo-3D input via slice stacking
 
-4. Apply ImageNet standardization (per-channel):
-   standardized = (normalized - mean) / std
-   where:
-   - mean = [0.485, 0.456, 0.406]  (ImageNet RGB mean)
-   - std = [0.229, 0.224, 0.225]    (ImageNet RGB std)
-   
-   Result: values approximately in range [-3, +3]
+4. Duplicate grayscale slice across 3 channels for ResNet compatibility:
+   slice_3ch = np.stack([slice, slice, slice], axis=0)  # (3, H, W)
 
 5. Save as float32 .npy file
 
-IMPORTANT: Saved .npy files are ALREADY NORMALIZED. Do NOT apply normalization
-again during training or inference. The transforms.py and inference.py modules
-should only resize and convert to tensors, without additional normalization.
+IMPORTANT: Saved .npy files are ALREADY Z-SCORE NORMALIZED. Do NOT apply any
+additional normalization during training or inference. The transforms.py and 
+inference.py modules should only resize and convert to tensors.
 
 Expected tensor properties:
 - dtype: float32
-- shape: (3, H, W) for 3-slice stacking (channels-first)
-- value range: approximately [-3, +3] (typical for ImageNet normalization)
-- mean per channel: close to 0
-- std per channel: approximately 1
+- shape: (3, H, W) - grayscale slice duplicated to 3 channels (channels-first)
+- value range: approximately [-5, +5] (typical for z-score normalized MRI)
+- mean: approximately 0
+- std: approximately 1
 
 ===============================================================================
 
@@ -53,7 +57,7 @@ Pipeline:
 4. Compute Tumor Area Ratio (TAR) for each slice
 5. Apply TAR labeling: label = 1 if TAR ≥ 1%, else 0
 6. Stack 3 consecutive slices as channels (pseudo-3D input)
-7. Apply normalization (per-volume intensity + ImageNet standardization)
+7. Apply z-score normalization per volume
 8. Save as .npy files with metadata
 
 TAR Labeling Strategy:
@@ -99,7 +103,7 @@ Usage:
         - Extract slices and compute TAR
         - Apply 3-slice stacking
         - Resize to 224×224
-        - Normalize intensity (per-volume + ImageNet standardization)
+        - Normalize intensity using per-volume z-score (foreground voxels only)
         - Save to processed/{split}/ as float32 .npy
     3. Generate metadata.csv with all slice information
 """
@@ -207,8 +211,9 @@ def preprocess_patient(
     output_dir: Path,
     split: str,
     img_size: int = 224,
-    tar_threshold: float = 1.0
-) -> List[Dict]:
+    tar_threshold: float = 1.0,
+    log_stats: bool = False
+) -> Tuple[List[Dict], Dict]:
     """
     Process all slices for a single patient
     
@@ -219,9 +224,10 @@ def preprocess_patient(
         split: Data split ('train', 'val', or 'test')
         img_size: Target image size for resizing
         tar_threshold: TAR threshold for labeling
+        log_stats: Whether to log normalization statistics
         
     Returns:
-        List of metadata dictionaries for each slice
+        Tuple of (metadata list, volume stats dict)
     """
     # Load FLAIR volume and segmentation
     patient_dir = raw_dir / patient_id
@@ -234,8 +240,24 @@ def preprocess_patient(
     seg_img = nib.load(str(seg_path))
     seg_data = seg_img.get_fdata()  # (H, W, D)
     
-    # Normalize FLAIR intensity
-    flair_data = (flair_data - flair_data.min()) / (flair_data.max() - flair_data.min() + 1e-8)
+    # Z-score normalization per volume (only on foreground voxels)
+    mask = flair_data > 0
+    volume_mean = flair_data[mask].mean()
+    volume_std = flair_data[mask].std()
+    flair_data[mask] = (flair_data[mask] - volume_mean) / (volume_std + 1e-8)
+    
+    # Store volume statistics
+    volume_stats = {
+        'patient_id': patient_id,
+        'mean': volume_mean,
+        'std': volume_std,
+        'min': flair_data[mask].min(),
+        'max': flair_data[mask].max()
+    }
+    
+    if log_stats:
+        print(f"  {patient_id}: mean={volume_mean:.3f}, std={volume_std:.3f}, "
+              f"range=[{volume_stats['min']:.3f}, {volume_stats['max']:.3f}]")
     
     D = flair_data.shape[2]
     metadata = []
@@ -269,7 +291,7 @@ def preprocess_patient(
             'tar': round(tar, 4)
         })
     
-    return metadata
+    return metadata, volume_stats
 
 
 def preprocess_dataset(
@@ -299,25 +321,40 @@ def preprocess_dataset(
     for split in ['train', 'val', 'test']:
         (processed_dir / split).mkdir(parents=True, exist_ok=True)
     
+    # Dataset versioning
+    version_file = processed_dir / 'DATA_VERSION.txt'
+    with open(version_file, 'w') as f:
+        f.write('zscore_v1\n')
+        f.write('Normalization: Per-volume z-score (mean=0, std=1)\n')
+        f.write('No ImageNet normalization applied\n')
+    print(f"\nDataset version written to: {version_file}\n")
+    
     # Process all patients
     all_metadata = []
+    all_volume_stats = []
     
     for split in ['train', 'val', 'test']:
         patient_ids = splits.get(split, [])
         
         print(f"\nProcessing {split} split: {len(patient_ids)} patients")
+        print("Volume normalization statistics (first 5 patients):")
         
-        for patient_id in tqdm(patient_ids):
+        for idx, patient_id in enumerate(tqdm(patient_ids)):
             try:
-                metadata = preprocess_patient(
+                # Log stats for first 5 patients per split
+                log_stats = (idx < 5)
+                
+                metadata, volume_stats = preprocess_patient(
                     patient_id=patient_id,
                     raw_dir=raw_dir,
                     output_dir=processed_dir,
                     split=split,
                     img_size=img_size,
-                    tar_threshold=tar_threshold
+                    tar_threshold=tar_threshold,
+                    log_stats=log_stats
                 )
                 all_metadata.extend(metadata)
+                all_volume_stats.append(volume_stats)
             except Exception as e:
                 print(f"Error processing {patient_id}: {e}")
     
@@ -326,11 +363,25 @@ def preprocess_dataset(
     metadata_path = processed_dir / 'metadata.csv'
     df.to_csv(metadata_path, index=False)
     
+    # Compute overall dataset statistics
+    stats_df = pd.DataFrame(all_volume_stats)
+    print(f"\n{'='*70}")
+    print("OVERALL DATASET STATISTICS (per-volume normalization)")
+    print(f"{'='*70}")
+    print(f"Total volumes processed: {len(stats_df)}")
+    print(f"\nOriginal intensity statistics (before normalization):")
+    print(f"  Mean across volumes: {stats_df['mean'].mean():.3f} ± {stats_df['mean'].std():.3f}")
+    print(f"  Std across volumes:  {stats_df['std'].mean():.3f} ± {stats_df['std'].std():.3f}")
+    print(f"\nNormalized intensity range (after z-score):")
+    print(f"  Min: {stats_df['min'].min():.3f}")
+    print(f"  Max: {stats_df['max'].max():.3f}")
+    print(f"  Expected range: approximately [-5, +5]")
     print(f"\nPreprocessing complete!")
     print(f"Total slices: {len(df)}")
     print(f"Metadata saved to: {metadata_path}")
     print(f"\nClass distribution:")
     print(df.groupby(['split', 'label']).size())
+    print(f"\n{'='*70}")
 
 
 if __name__ == '__main__':

@@ -141,48 +141,74 @@ The `src/data/extract_slices.py` documents the full pipeline:
 3. **TAR Calculation**: Compute Tumor Area Ratio for each slice
 4. **Binary Labeling**: Label = 1 if TAR ≥ 1%, else 0
 5. **3-Slice Stacking**: Stack consecutive slices as channels [i-1, i, i+1]
-6. **Normalization**: ImageNet mean/std standardization (see below)
+6. **Normalization**: Per-volume z-score normalization (see below)
 7. **Save**: Write .npy files with metadata as float32
 
-### ⚠️ Data Normalization (CRITICAL)
+---
 
-**All preprocessed .npy files are already ImageNet-normalized. Do NOT apply additional normalization during training or inference.**
+## 🧬 MRI Normalization Strategy
 
-#### Normalization Pipeline
+**IMPORTANT: MRI slices use z-score normalization, NOT ImageNet normalization.**
 
-The preprocessing applies ImageNet normalization **once** during slice extraction:
+### Why Z-Score for MRI?
+
+Medical imaging (MRI) has fundamentally different intensity distributions than natural RGB images:
+
+- **MRI Data**: Grayscale, scanner-dependent intensities, tissue-specific contrast
+- **Natural Images**: RGB color, 0-255 range, object recognition features
+- **ImageNet Statistics**: Designed for RGB natural images, NOT medical imaging
+
+Using ImageNet normalization (mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]) 
+on MRI data causes distribution mismatch and suboptimal model performance.
+
+### Correct Normaliza Pipeline
+
+The preprocessing applies **per-volume z-score normalization** during slice extraction:
 
 ```python
-# Step 1: Per-volume intensity normalization
-normalized = (volume - volume.min()) / (volume.max() - volume.min())
+# Per-volume z-score normalization
+mean = volume.mean()
+std = volume.std()
+normalized = (volume - mean) / (std + 1e-8)
 
-# Step 2: ImageNet standardization
-mean = [0.485, 0.456, 0.406]  # ImageNet RGB mean
-std = [0.229, 0.224, 0.225]    # ImageNet RGB std
-standardized = (normalized - mean) / std
+# Result: mean≈0, std≈1, range≈[-5, +5]
 ```
 
-#### Expected Data Properties
+### Expected Data Properties
 
-Saved .npy files have:
+Saved .npy files should have:
 - **dtype**: `float32`
-- **shape**: `(3, 224, 224)` - channels-first (C, H, W)
-- **value range**: approximately `[-3, +3]`
-- **mean per channel**: close to 0
-- **std per channel**: approximately 1
+- **shape**: `(3, H, W)` - grayscale duplicated to 3 channels (channels-first)
+- **value range**: approximately `[-5, +5]` (z-score normalized)
+- **mean**: approximately 0
+- **std**: approximately 1
 
-#### Training & Inference
+### ⚠️ Critical: No Additional Normalization
+
+**Preprocessed .npy files are already z-score normalized. Do NOT apply any additional normalization during training or inference.**
 
 - **transforms.py**: Only applies augmentations + tensor conversion (no normalization)
-- **inference.py**: Expects pre-normalized inputs in range `[-3, +3]`
-- **Double normalization will break the model** - the transforms explicitly skip normalization
+- **inference.py**: Applies z-score normalization for raw uint8 images, expects pre-normalized .npy files
+- **dataset.py**: Loads pre-normalized tensors directly
+
+### Verification
 
 To verify your data is correctly normalized:
 ```bash
-python check_data_range.py
+python verify_normalization.py
 ```
 
-Expected output: min ≈ -3, max ≈ +3
+Expected output:
+- Mean: ≈0 (within ±0.5)
+- Std: ≈1 (within 0.5-2.0)
+- Range: approximately [-5, +5]
+
+### ResNet Compatibility
+
+While ResNet was pretrained on ImageNet, it can fine-tune naturally on domain-specific normalized data:
+- **First conv layer** learns new filters appropriate for z-score normalized MRI
+- **Deeper layers** extract domain-agnostic features
+- **No need to match ImageNet statistics** - the network adapts during training
 
 ---
 

@@ -2,7 +2,8 @@
 Image transforms and augmentation pipelines for brain MRI
 
 Uses Albumentations library for efficient augmentation tailored to medical images.
-All transforms use ImageNet normalization for pretrained ResNet compatibility.
+Input tensors are pre-normalized via z-score in preprocessing. No additional
+normalization is applied.
 """
 
 import albumentations as A
@@ -70,9 +71,9 @@ def get_train_transforms(img_size: int = 224):
             A.GaussianBlur(blur_limit=(3, 5), p=0.5),
         ], p=0.3),
         
-        # NOTE: Data is pre-normalized during slice extraction (ImageNet mean/std).
-        # .npy files contain float32 tensors in range ~[-3, +3].
-        # Do NOT apply A.Normalize() again - it would cause double normalization.
+        # NOTE: Input tensors are pre-normalized via z-score in preprocessing.
+        # .npy files contain float32 tensors with mean≈0, std≈1, range≈[-5, +5].
+        # Do NOT apply A.Normalize() - data is already normalized.
         
         # Convert to PyTorch tensor (C, H, W)
         ToTensorV2(),
@@ -85,8 +86,7 @@ def get_val_transforms(img_size: int = 224):
     
     Deterministic preprocessing only (no augmentation):
         - Resize to target resolution
-        - Normalize with ImageNet statistics
-        - Convert to tensor
+        - Convert to tensor (data already z-score normalized)
         
     Args:
         img_size: Target image size (height and width)
@@ -97,9 +97,9 @@ def get_val_transforms(img_size: int = 224):
     return A.Compose([
         A.Resize(img_size, img_size),
         
-        # NOTE: Data is pre-normalized during slice extraction (ImageNet mean/std).
-        # .npy files contain float32 tensors in range ~[-3, +3].
-        # Do NOT apply A.Normalize() again - it would cause double normalization.
+        # NOTE: Input tensors are pre-normalized via z-score in preprocessing.
+        # .npy files contain float32 tensors with mean≈0, std≈1, range≈[-5, +5].
+        # Do NOT apply A.Normalize() - data is already normalized.
         
         # Convert to PyTorch tensor
         ToTensorV2(),
@@ -141,8 +141,8 @@ def get_test_time_augmentation(img_size: int = 224):
     Returns:
         List of augmentation composition pipelines
     """
-    # Base preprocessing (tensor conversion only - data already normalized)
-    # NOTE: Data is pre-normalized during slice extraction (ImageNet mean/std).
+    # Base preprocessing (tensor conversion only - data already z-score normalized)
+    # NOTE: Input tensors are pre-normalized via z-score in preprocessing.
     base_transforms = [
         A.Resize(img_size, img_size),
         ToTensorV2(),
