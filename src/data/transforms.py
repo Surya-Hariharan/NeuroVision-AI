@@ -70,12 +70,9 @@ def get_train_transforms(img_size: int = 224):
             A.GaussianBlur(blur_limit=(3, 5), p=0.5),
         ], p=0.3),
         
-        # Normalization (ImageNet statistics for pretrained models)
-        A.Normalize(
-            mean=[0.485, 0.456, 0.406],
-            std=[0.229, 0.224, 0.225],
-            max_pixel_value=255.0
-        ),
+        # NOTE: Data is pre-normalized during slice extraction (ImageNet mean/std).
+        # .npy files contain float32 tensors in range ~[-3, +3].
+        # Do NOT apply A.Normalize() again - it would cause double normalization.
         
         # Convert to PyTorch tensor (C, H, W)
         ToTensorV2(),
@@ -100,12 +97,9 @@ def get_val_transforms(img_size: int = 224):
     return A.Compose([
         A.Resize(img_size, img_size),
         
-        # Normalization (ImageNet statistics)
-        A.Normalize(
-            mean=[0.485, 0.456, 0.406],
-            std=[0.229, 0.224, 0.225],
-            max_pixel_value=255.0
-        ),
+        # NOTE: Data is pre-normalized during slice extraction (ImageNet mean/std).
+        # .npy files contain float32 tensors in range ~[-3, +3].
+        # Do NOT apply A.Normalize() again - it would cause double normalization.
         
         # Convert to PyTorch tensor
         ToTensorV2(),
