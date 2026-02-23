@@ -97,21 +97,30 @@ class BrainTumorInference:
         """
         Get preprocessing transforms for inference
         
-        Uses same preprocessing as validation (no augmentation)
+        Uses same preprocessing as validation (no augmentation).
+        
+        NOTE: Training data (.npy files) is pre-normalized during slice extraction
+        with ImageNet mean/std. For inference on new images, we assume they are
+        already normalized or in the same range as training data (~[-3, +3]).
         """
         return A.Compose([
             A.Resize(self.img_size, self.img_size),
-            A.Normalize(
-                mean=[0.485, 0.456, 0.406],
-                std=[0.229, 0.224, 0.225],
-                max_pixel_value=255.0
-            ),
+            # NOTE: No normalization here - data should already be normalized
+            # If working with raw images, normalize BEFORE calling this
             ToTensorV2(),
         ])
     
     def preprocess_image(self, image: Union[str, Path, np.ndarray, Image.Image]) -> torch.Tensor:
         """
         Preprocess image for inference
+        
+        IMPORTANT: This method expects images to be in the same format as training data:
+        - Float32 arrays already normalized with ImageNet mean/std
+        - Value range: approximately [-3, +3]
+        
+        If working with raw uint8 images [0, 255], you must normalize them first:
+            normalized = (image / 255.0 - mean) / std
+        where mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]
         
         Args:
             image: Input image (file path, numpy array, or PIL Image)
@@ -121,25 +130,38 @@ class BrainTumorInference:
         """
         # Load image if path is provided
         if isinstance(image, (str, Path)):
-            image = Image.open(image).convert('RGB')
+            image_path = Path(image)
+            
+            # Check if it's a pre-normalized .npy file
+            if image_path.suffix == '.npy':
+                image = np.load(image_path)
+                # Expected to be (C, H, W) or (H, W, C) float32
+            else:
+                # Load as PIL Image (will need normalization)
+                image = Image.open(image).convert('RGB')
         
         # Convert PIL Image to numpy array
         if isinstance(image, Image.Image):
             image = np.array(image)
+            # This will be uint8 [0, 255] - needs normalization!
+            print("WARNING: Loading uint8 image. Applying ImageNet normalization on-the-fly.")
+            print("For production use, pre-normalize your images to match training data format.")
+            
+            # Apply ImageNet normalization
+            image = image.astype(np.float32) / 255.0
+            mean = np.array([0.485, 0.456, 0.406])
+            std = np.array([0.229, 0.224, 0.225])
+            image = (image - mean) / std
         
-        # Ensure image is uint8
-        if image.dtype != np.uint8:
-            # Normalize to 0-255 range if needed
-            if image.max() <= 1.0:
-                image = (image * 255).astype(np.uint8)
-            else:
-                image = image.astype(np.uint8)
+        # Ensure image is float32
+        if image.dtype != np.float32:
+            image = image.astype(np.float32)
         
         # Handle grayscale images
         if len(image.shape) == 2:
             image = np.stack([image] * 3, axis=-1)
         
-        # Apply transforms
+        # Apply transforms (resize + tensor conversion only, no normalization)
         transformed = self.transform(image=image)
         tensor = transformed['image']
         
