@@ -404,6 +404,14 @@ class TumorNet34Bayes(nn.Module):
             logvar: Log-variance for aleatoric uncertainty (B, 1)
             kl_total: Total KL divergence from Bayesian layers
         """
+        # Debug assertion: check for NaN in input (only during training)
+        if self.training and torch.isnan(x).any():
+            raise ValueError(
+                f"NaN detected in input tensor. "
+                f"Input shape: {x.shape}, min: {x.min():.3f}, max: {x.max():.3f}. "
+                f"This likely indicates a normalization mismatch or corrupted data."
+            )
+        
         kl_total = 0.0
         
         # Stem with Bayesian conv

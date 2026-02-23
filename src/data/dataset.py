@@ -71,9 +71,22 @@ class BrainTumorDataset(Dataset):
         print(f"  X shape: {self.X.shape}, dtype: {self.X.dtype}")
         print(f"  y shape: {self.y.shape}, dtype: {self.y.dtype}")
         
+        # Debug: Log data range for first 10 non-zero samples to verify normalization
+        print(f"\n  Data Range Verification (first 10 non-zero samples):")
+        count = 0
+        for i, sample in enumerate(self.X[:50]):  # Check first 50 samples
+            if sample.max() > 0:  # Skip all-zero slices
+                print(f"    Sample {i:3d}: min={sample.min():7.3f}, max={sample.max():7.3f}, mean={sample.mean():7.3f}, std={sample.std():7.3f}")
+                count += 1
+                if count >= 10:
+                    break
+        
+        if count == 0:
+            print("    Warning: No non-zero samples found in first 50 samples")
+        
         # Class distribution
         unique, counts = np.unique(self.y.astype(int), return_counts=True)
-        print(f"  Class distribution:")
+        print(f"\n  Class distribution:")
         for cls, cnt in zip(unique, counts):
             print(f"    Class {cls}: {cnt} ({cnt/len(self)*100:.1f}%)")
     
