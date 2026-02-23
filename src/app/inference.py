@@ -189,6 +189,18 @@ class BrainTumorInference:
         # Preprocess
         tensor = self.preprocess_image(image).to(self.device)
         
+        # Runtime assertion: verify input is in expected normalized range
+        input_min, input_max = tensor.min().item(), tensor.max().item()
+        
+        # Expected range for ImageNet-normalized data: approximately [-3, +3]
+        if input_min < -5 or input_max > 5:
+            print(f"WARNING: Input tensor range [{input_min:.3f}, {input_max:.3f}] is outside expected bounds [-5, +5].")
+            print("This may indicate a normalization mismatch. Expected ImageNet-normalized range ~[-3, +3].")
+        
+        # Safety check for NaN values
+        if torch.isnan(tensor).any():
+            raise ValueError("NaN detected in input tensor. Check preprocessing pipeline.")
+        
         # Inference
         logits = self.model(tensor)
         probability = torch.sigmoid(logits).item()
