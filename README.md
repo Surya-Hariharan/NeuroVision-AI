@@ -141,8 +141,48 @@ The `src/data/extract_slices.py` documents the full pipeline:
 3. **TAR Calculation**: Compute Tumor Area Ratio for each slice
 4. **Binary Labeling**: Label = 1 if TAR ≥ 1%, else 0
 5. **3-Slice Stacking**: Stack consecutive slices as channels [i-1, i, i+1]
-6. **Normalization**: Intensity normalization
-7. **Save**: Write .npy files with metadata
+6. **Normalization**: ImageNet mean/std standardization (see below)
+7. **Save**: Write .npy files with metadata as float32
+
+### ⚠️ Data Normalization (CRITICAL)
+
+**All preprocessed .npy files are already ImageNet-normalized. Do NOT apply additional normalization during training or inference.**
+
+#### Normalization Pipeline
+
+The preprocessing applies ImageNet normalization **once** during slice extraction:
+
+```python
+# Step 1: Per-volume intensity normalization
+normalized = (volume - volume.min()) / (volume.max() - volume.min())
+
+# Step 2: ImageNet standardization
+mean = [0.485, 0.456, 0.406]  # ImageNet RGB mean
+std = [0.229, 0.224, 0.225]    # ImageNet RGB std
+standardized = (normalized - mean) / std
+```
+
+#### Expected Data Properties
+
+Saved .npy files have:
+- **dtype**: `float32`
+- **shape**: `(3, 224, 224)` - channels-first (C, H, W)
+- **value range**: approximately `[-3, +3]`
+- **mean per channel**: close to 0
+- **std per channel**: approximately 1
+
+#### Training & Inference
+
+- **transforms.py**: Only applies augmentations + tensor conversion (no normalization)
+- **inference.py**: Expects pre-normalized inputs in range `[-3, +3]`
+- **Double normalization will break the model** - the transforms explicitly skip normalization
+
+To verify your data is correctly normalized:
+```bash
+python check_data_range.py
+```
+
+Expected output: min ≈ -3, max ≈ +3
 
 ---
 

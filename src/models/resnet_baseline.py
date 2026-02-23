@@ -117,6 +117,14 @@ class BaselineResNet34(nn.Module):
         Returns:
             logits: Classification logits (B, num_classes)
         """
+        # Debug assertion: check for NaN in input (only during training)
+        if self.training and torch.isnan(x).any():
+            raise ValueError(
+                f"NaN detected in input tensor. "
+                f"Input shape: {x.shape}, min: {x.min():.3f}, max: {x.max():.3f}. "
+                f"This likely indicates a normalization mismatch or corrupted data."
+            )
+        
         # Stem (initial downsampling)
         x = self.conv1(x)
         x = self.bn1(x)

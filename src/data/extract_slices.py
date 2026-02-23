@@ -4,6 +4,48 @@ Slice Extraction Pipeline for BraTS 2021 Dataset
 This module documents the preprocessing pipeline for extracting 2D slices
 from 3D brain MRI volumes with patient-level train/val/test splits.
 
+===============================================================================
+NORMALIZATION PIPELINE (CRITICAL)
+===============================================================================
+
+The preprocessing pipeline applies ImageNet normalization to ensure compatibility
+with pretrained ResNet models. This normalization is applied ONCE during slice
+extraction and saved in the .npy files.
+
+Step-by-step normalization process:
+
+1. Load raw FLAIR volume from NIfTI file (values vary by scanner/sequence)
+
+2. Per-volume intensity normalization:
+   normalized = (volume - volume.min()) / (volume.max() - volume.min() + ε)
+   
+   Result: values in range [0, 1]
+
+3. Extract 2D slice and create 3-channel pseudo-3D input via slice stacking
+
+4. Apply ImageNet standardization (per-channel):
+   standardized = (normalized - mean) / std
+   where:
+   - mean = [0.485, 0.456, 0.406]  (ImageNet RGB mean)
+   - std = [0.229, 0.224, 0.225]    (ImageNet RGB std)
+   
+   Result: values approximately in range [-3, +3]
+
+5. Save as float32 .npy file
+
+IMPORTANT: Saved .npy files are ALREADY NORMALIZED. Do NOT apply normalization
+again during training or inference. The transforms.py and inference.py modules
+should only resize and convert to tensors, without additional normalization.
+
+Expected tensor properties:
+- dtype: float32
+- shape: (3, H, W) for 3-slice stacking (channels-first)
+- value range: approximately [-3, +3] (typical for ImageNet normalization)
+- mean per channel: close to 0
+- std per channel: approximately 1
+
+===============================================================================
+
 Pipeline:
 1. Load patient-level split assignments from splits.json
 2. For each patient, load 3D FLAIR volume (240×240×155)
@@ -11,7 +53,8 @@ Pipeline:
 4. Compute Tumor Area Ratio (TAR) for each slice
 5. Apply TAR labeling: label = 1 if TAR ≥ 1%, else 0
 6. Stack 3 consecutive slices as channels (pseudo-3D input)
-7. Save as .npy files with metadata
+7. Apply normalization (per-volume intensity + ImageNet standardization)
+8. Save as .npy files with metadata
 
 TAR Labeling Strategy:
 - Tumor Area Ratio = (tumor pixels) / (total pixels) × 100%
@@ -33,7 +76,7 @@ data/
 │       └── ...
 ├── processed/
 │   ├── train/
-│   │   ├── BraTS2021_01417_slice_001.npy  # (224, 224, 3)
+│   │   ├── BraTS2021_01417_slice_001.npy  # (3, 224, 224) float32, normalized
 │   │   └── ...
 │   ├── val/
 │   └── test/
@@ -56,8 +99,8 @@ Usage:
         - Extract slices and compute TAR
         - Apply 3-slice stacking
         - Resize to 224×224
-        - Normalize intensity
-        - Save to processed/{split}/
+        - Normalize intensity (per-volume + ImageNet standardization)
+        - Save to processed/{split}/ as float32 .npy
     3. Generate metadata.csv with all slice information
 """
 
