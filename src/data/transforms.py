@@ -141,14 +141,10 @@ def get_test_time_augmentation(img_size: int = 224):
     Returns:
         List of augmentation composition pipelines
     """
-    # Base preprocessing (normalization + tensor conversion)
+    # Base preprocessing (tensor conversion only - data already normalized)
+    # NOTE: Data is pre-normalized during slice extraction (ImageNet mean/std).
     base_transforms = [
         A.Resize(img_size, img_size),
-        A.Normalize(
-            mean=[0.485, 0.456, 0.406],
-            std=[0.229, 0.224, 0.225],
-            max_pixel_value=255.0
-        ),
         ToTensorV2(),
     ]
     
