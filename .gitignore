@@ -60,6 +60,7 @@ venv.bak/
 */.ipynb_checkpoints/*
 profile_default/
 ipython_config.py
+notebooks/
 
 # ===== IDE & Editor Files =====
 .vscode/
@@ -119,6 +120,7 @@ out/
 *.joblib
 *.model
 *.onnx
+*.npy
 
 # Training outputs
 checkpoints/
@@ -128,11 +130,12 @@ outputs/*/
 wandb/
 tensorboard_logs/
 mlruns/
+results/
+artifacts/
 
 # Large dataset directories
-data/raw/
-data/processed/
-data/external/
+data/
+!data/splits.json
 datasets/
 
 # ===== FastAPI / Backend =====

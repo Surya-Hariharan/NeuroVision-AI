@@ -24,10 +24,12 @@ pyyaml>=6.0
 # Utilities
 tqdm>=4.65.0
 
+# FastAPI & Web Server (Production)
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+python-multipart>=0.0.6
+
 # Development & Testing
 pytest>=7.4.0
 jupyter>=1.0.0
 ipykernel>=6.25.0
-
-# CORS
-fastapi-cors>=0.0.6
