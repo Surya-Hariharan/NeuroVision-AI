@@ -116,6 +116,7 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 import nibabel as nib
 from tqdm import tqdm
+from datetime import datetime
 
 
 def load_patient_splits(splits_path: str) -> Dict[str, List[str]]:
@@ -321,17 +322,21 @@ def preprocess_dataset(
     for split in ['train', 'val', 'test']:
         (processed_dir / split).mkdir(parents=True, exist_ok=True)
     
-    # Dataset versioning
+    # Dataset versioning with timestamp
     version_file = processed_dir / 'DATA_VERSION.txt'
+    timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     with open(version_file, 'w') as f:
-        f.write('zscore_v1\n')
-        f.write('Normalization: Per-volume z-score (mean=0, std=1)\n')
-        f.write('No ImageNet normalization applied\n')
+        f.write('version: zscore_v1\n')
+        f.write('normalization: per-volume z-score\n')
+        f.write('expected_mean: ~0\n')
+        f.write('expected_std: ~1\n')
+        f.write(f'date_generated: {timestamp}\n')
     print(f"\nDataset version written to: {version_file}\n")
     
     # Process all patients
     all_metadata = []
     all_volume_stats = []
+    global_slice_values = []  # Track all normalized slice values for global stats
     
     for split in ['train', 'val', 'test']:
         patient_ids = splits.get(split, [])
@@ -355,6 +360,15 @@ def preprocess_dataset(
                 )
                 all_metadata.extend(metadata)
                 all_volume_stats.append(volume_stats)
+                
+                # Collect normalized values for global statistics
+                # (Sample 10 slices per volume to avoid memory issues)
+                for meta in metadata[:10]:
+                    slice_path = processed_dir / split / meta['filename']
+                    if slice_path.exists():
+                        slice_data = np.load(slice_path)
+                        global_slice_values.append(slice_data.flatten()[:1000])  # Sample 1000 pixels
+                        
             except Exception as e:
                 print(f"Error processing {patient_id}: {e}")
     
@@ -365,6 +379,17 @@ def preprocess_dataset(
     
     # Compute overall dataset statistics
     stats_df = pd.DataFrame(all_volume_stats)
+    
+    # Compute global statistics from sampled slices
+    if global_slice_values:
+        global_values = np.concatenate(global_slice_values)
+        global_mean = global_values.mean()
+        global_std = global_values.std()
+        global_min = global_values.min()
+        global_max = global_values.max()
+    else:
+        global_mean = global_std = global_min = global_max = 0.0
+    
     print(f"\n{'='*70}")
     print("OVERALL DATASET STATISTICS (per-volume normalization)")
     print(f"{'='*70}")
@@ -373,9 +398,14 @@ def preprocess_dataset(
     print(f"  Mean across volumes: {stats_df['mean'].mean():.3f} ± {stats_df['mean'].std():.3f}")
     print(f"  Std across volumes:  {stats_df['std'].mean():.3f} ± {stats_df['std'].std():.3f}")
     print(f"\nNormalized intensity range (after z-score):")
-    print(f"  Min: {stats_df['min'].min():.3f}")
-    print(f"  Max: {stats_df['max'].max():.3f}")
+    print(f"  Per-volume min: {stats_df['min'].min():.3f}")
+    print(f"  Per-volume max: {stats_df['max'].max():.3f}")
     print(f"  Expected range: approximately [-5, +5]")
+    print(f"\nGLOBAL DATASET STATISTICS (sampled):")
+    print(f"  Dataset global mean: {global_mean:.6f}")
+    print(f"  Dataset global std:  {global_std:.6f}")
+    print(f"  Dataset min:         {global_min:.3f}")
+    print(f"  Dataset max:         {global_max:.3f}")
     print(f"\nPreprocessing complete!")
     print(f"Total slices: {len(df)}")
     print(f"Metadata saved to: {metadata_path}")
@@ -391,16 +421,21 @@ if __name__ == '__main__':
     python -m src.data.extract_slices
     """
     
-    # Configuration
+    # Configuration - ISOLATED REGENERATION
     RAW_DIR = "data/raw/brats2021"
-    PROCESSED_DIR = "data/processed"
+    PROCESSED_DIR = "data/processed_zscore_v1"  # NEW ISOLATED DIRECTORY
     SPLITS_PATH = "data/splits.json"
     IMG_SIZE = 224
     TAR_THRESHOLD = 1.0
     
-    print("Note: This script documents the preprocessing pipeline.")
-    print("The data in data/processed/ has already been preprocessed.")
-    print("\nTo reprocess, uncomment the function call below:")
+    print("="*70)
+    print("DATASET REGENERATION WITH Z-SCORE NORMALIZATION")
+    print("="*70)
+    print(f"Output directory: {PROCESSED_DIR}")
+    print("Normalization: Per-volume z-score (foreground voxels only)")
+    print("Old data preserved in: data/processed/")
+    print("="*70)
+    print("\nTo run regeneration, uncomment the function call below:")
     
     # Uncomment to run preprocessing:
     # preprocess_dataset(

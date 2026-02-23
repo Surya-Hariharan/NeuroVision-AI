@@ -14,7 +14,7 @@ model:
 
 # Data settings
 data:
-  root_dir: "data/processed"
+  root_dir: "data/processed_zscore_v1"
   train_data: "X_train.npy"
   train_labels: "y_train.npy"
   val_data: "X_val.npy"
