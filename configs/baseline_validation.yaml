@@ -5,6 +5,7 @@
 experiment_name: "baseline_norm_validation"
 seed: 42
 deterministic: false
+dataset_version: "zscore_v1"  # Track dataset normalization version
 
 # Model architecture
 model:

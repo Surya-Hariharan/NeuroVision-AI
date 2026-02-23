@@ -109,6 +109,10 @@ class Trainer:
         self.logger.info(f"Mixed Precision: {self.use_amp}")
         self.logger.info(f"Optimizer: {config['training']['optimizer']}")
         
+        # Log dataset version if specified
+        if 'dataset_version' in config:
+            self.logger.info(f"Dataset Version: {config['dataset_version']}")
+        
         if self.validation_mode:
             self.logger.info("⚠️  VALIDATION MODE ENABLED")
             self.logger.info(f"  Gradient logging: {self.log_gradients}")
@@ -222,15 +226,34 @@ class Trainer:
         self.logger.info(f"Mean:  {input_mean:8.4f}")
         self.logger.info(f"Std:   {input_std:8.4f}")
         
-        # Check if normalization is correct
-        if input_mean < -1.0 or input_mean > 1.0:
-            self.logger.warning("⚠️  Mean is far from 0 - normalization may be incorrect")
-        if input_std < 0.5 or input_std > 2.0:
-            self.logger.warning("⚠️  Std is unusual - expected ~1.0 for ImageNet normalization")
-        if input_min < -5 or input_max > 5:
-            self.logger.warning("⚠️  Range exceeds expected [-5, +5] for ImageNet normalization")
+        # Check if z-score normalization is correct
+        mean_ok = abs(input_mean) < 0.5
+        std_ok = 0.5 < input_std < 2.0
+        range_ok = input_min > -10 and input_max < 10
+        
+        if not mean_ok:
+            self.logger.warning(f"⚠️  Mean={input_mean:.4f} is not centered at 0 (expected |mean| < 0.5)")
         else:
-            self.logger.info("✓ Input distribution looks correct for ImageNet normalization")
+            self.logger.info(f"✓ Mean check passed: {input_mean:.4f}")
+            
+        if not std_ok:
+            self.logger.warning(f"⚠️  Std={input_std:.4f} is unusual (expected 0.5 < std < 2.0 for z-score)")
+        else:
+            self.logger.info(f"✓ Std check passed: {input_std:.4f}")
+            
+        if not range_ok:
+            self.logger.warning(f"⚠️  Range=[{input_min:.2f}, {input_max:.2f}] exceeds expected [-10, +10]")
+        else:
+            self.logger.info(f"✓ Range check passed: [{input_min:.2f}, {input_max:.2f}]")
+        
+        # Assert critical conditions
+        assert mean_ok, f"Input mean {input_mean:.4f} is not centered (expected |mean| < 0.5)"
+        assert std_ok, f"Input std {input_std:.4f} is outside valid range (expected 0.5 < std < 2.0)"
+        
+        if mean_ok and std_ok and range_ok:
+            self.logger.info("✅ All input distribution checks PASSED")
+        else:
+            self.logger.warning("⚠️  Some input distribution checks FAILED")
         
         self.logger.info("="*70 + "\n")
     
@@ -407,9 +430,10 @@ class Trainer:
         final_path = self.checkpoint_dir / f"{self.config['experiment_name']}_last.pth"
         torch.save(self.model.state_dict(), final_path)
         
-        # Save validation checkpoint with special name if in validation mode
+        # Save validation checkpoint with dataset version name if in validation mode
         if self.validation_mode:
-            val_checkpoint_path = self.checkpoint_dir / "baseline_norm_fixed_validation.pt"
+            dataset_version = self.config.get('dataset_version', 'unknown')
+            val_checkpoint_path = self.checkpoint_dir / f"baseline_{dataset_version}_validation.pt"
             torch.save(self.model.state_dict(), val_checkpoint_path)
             self.logger.info(f"✓ Validation checkpoint saved: {val_checkpoint_path}")
         

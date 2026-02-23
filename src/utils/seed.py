@@ -57,13 +57,13 @@ def set_seed(seed: int = 42, deterministic: bool = False):
             # Older PyTorch versions
             pass
         
-        print(f"✓ Random seed set to {seed} (deterministic mode - reproducible)")
+        print(f"[OK] Random seed set to {seed} (deterministic mode - reproducible)")
     else:
         # Allow CuDNN optimizations (faster but not fully reproducible)
         torch.backends.cudnn.deterministic = False
         torch.backends.cudnn.benchmark = True
         
-        print(f"✓ Random seed set to {seed} (fast mode - seeds set, CuDNN optimized)")
+        print(f"[OK] Random seed set to {seed} (fast mode - seeds set, CuDNN optimized)")
 
 
 def seed_worker(worker_id):
