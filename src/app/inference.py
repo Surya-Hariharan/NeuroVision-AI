@@ -64,9 +64,7 @@ class BrainTumorInference:
         # Setup preprocessing
         self.transform = self._get_inference_transforms()
         
-        print(f"✓ Model loaded from: {self.model_path}")
-        print(f"✓ Device: {self.device}")
-        print(f"✓ Model: {self.model_name}")
+        print(f"Model loaded: {self.model_path} | Device: {self.device} | Architecture: {self.model_name}")
     
     def _load_model(self) -> nn.Module:
         """Load model from checkpoint"""
@@ -141,16 +139,9 @@ class BrainTumorInference:
         
         # Convert PIL Image to numpy array
         if isinstance(image, Image.Image):
-            image = np.array(image)
-            # This will be uint8 [0, 255] - needs z-score normalization!
-            print("WARNING: Loading uint8 image. Applying z-score normalization on-the-fly.")
-            print("For production use, pre-normalize your images to match training data format.")
-            
-            # Convert to float and apply z-score normalization
-            image = image.astype(np.float32)
-            mean = image.mean()
-            std = image.std()
-            image = (image - mean) / (std + 1e-8)
+            image = np.array(image).astype(np.float32)
+            # Apply z-score normalization for uint8 images
+            image = (image - image.mean()) / (image.std() + 1e-8)
         
         # Ensure image is float32
         if image.dtype != np.float32:
@@ -188,20 +179,12 @@ class BrainTumorInference:
         # Preprocess
         tensor = self.preprocess_image(image).to(self.device)
         
-        # Runtime assertion: verify input is in expected normalized range
-        input_min, input_max = tensor.min().item(), tensoz-score normalized range
-        input_min, input_max = tensor.min().item(), tensor.max().item()
-        input_mean = tensor.mean().item()
+        # Validate input range (z-score normalized: mean≈0, range≈[-5, +5])
+        input_min, input_max, input_mean = tensor.min().item(), tensor.max().item(), tensor.mean().item()
+        if input_min < -6 or input_max > 6 or abs(input_mean) > 1.0:
+            print(f"WARNING: Input tensor may have normalization mismatch. Range: [{input_min:.2f}, {input_max:.2f}], Mean: {input_mean:.2f}")
         
-        # Expected for z-score normalized data: mean≈0, range approximately [-5, +5]
-        if input_min < -6 or input_max > 6:
-            print(f"WARNING: Input tensor range [{input_min:.3f}, {input_max:.3f}] is outside expected bounds [-6, +6].")
-            print("This may indicate a normalization mismatch. Expected z-score normalized range ~[-5, +5].")
-        
-        if abs(input_mean) > 1.0:
-            print(f"WARNING: Input tensor mean {input_mean:.3f} is far from 0.")
-            print("Expected z-score normalized data with mean≈0
-        # Safety check for NaN values
+        # Safety check for NaN valores
         if torch.isnan(tensor).any():
             raise ValueError("NaN detected in input tensor. Check preprocessing pipeline.")
         

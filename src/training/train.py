@@ -37,14 +37,11 @@ def main(args):
         args: Command line arguments
     """
     # Load configuration
-    print(f"Loading config from: {args.config}")
     config = load_config(args.config)
-    print(f"Experiment: {config.experiment_name}")
-    print(f"Model: {config.model_name}")
+    print(f"Config loaded: {config.experiment_name} | Model: {config.model_name}")
     
     # Set random seed for reproducibility
     set_seed(config.seed)
-    print(f"Random seed set to: {config.seed}")
     
     # Create directories
     config.create_directories()
@@ -61,11 +58,7 @@ def main(args):
     # Device setup
     device = torch.device(config.device if torch.cuda.is_available() else 'cpu')
     logger.info(f"Using device: {device}")
-    
-    if device.type == 'cuda':
-        logger.info(f"GPU: {torch.cuda.get_device_name(0)}")
-        logger.info(f"CUDA version: {torch.version.cuda}")
-    
+    Device: {device}" + (f" ({torch.cuda.get_device_name(0)})" if device.type == 'cuda' else "")
     # Create data transforms
     img_size = config.get('data.img_size', 224)
     train_transform = get_train_transforms(img_size=img_size)
@@ -83,8 +76,7 @@ def main(args):
     logger.info(f"  Val data: {val_data_path}")
     
     # Create dataloaders
-    train_loader, val_loader = create_dataloaders(
-        train_data_path=str(train_data_path),
+    train_loader, Train: {train_data_path} | Valtrain_data_path),
         train_labels_path=str(train_labels_path),
         val_data_path=str(val_data_path),
         val_labels_path=str(val_labels_path),
@@ -127,11 +119,7 @@ def main(args):
     logger.info(f"  Batch size: {config.batch_size}")
     logger.info(f"  Learning rate: {config.learning_rate}")
     logger.info(f"  Mixed precision: {config.get('training.use_amp', True)}")
-    
-    try:
-        history = trainer.train()
-        
-        logger.info("Training completed successfully!")
+    f"Training: {config.epochs} epochs | Batch size: {config.batch_size} | LR: {config.learning_rate} | AMPeted successfully!")
         logger.info(f"Best validation AUC: {trainer.best_auc:.4f}")
         logger.info(f"Best model saved to: {trainer.checkpoint_dir}")
         

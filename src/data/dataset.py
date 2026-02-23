@@ -66,29 +66,17 @@ class BrainTumorDataset(Dataset):
         
         # Log dataset info
         split_name = "Train" if is_train else "Val/Test"
-        print(f"\n{split_name} Dataset loaded:")
-        print(f"  Samples: {len(self)}")
-        print(f"  X shape: {self.X.shape}, dtype: {self.X.dtype}")
-        print(f"  y shape: {self.y.shape}, dtype: {self.y.dtype}")
+        print(f"\n{split_name} Dataset: {len(self)} samples | X shape: {self.X.shape} | y shape: {self.y.shape}")
         
-        # Debug: Log data range for first 10 non-zero samples to verify normalization
-        print(f"\n  Data Range Verification (first 10 non-zero samples):")
-        count = 0
-        for i, sample in enumerate(self.X[:50]):  # Check first 50 samples
-            if sample.max() > 0:  # Skip all-zero slices
-                print(f"    Sample {i:3d}: min={sample.min():7.3f}, max={sample.max():7.3f}, mean={sample.mean():7.3f}, std={sample.std():7.3f}")
-                count += 1
-                if count >= 10:
-                    break
-        
-        if count == 0:
-            print("    Warning: No non-zero samples found in first 50 samples")
+        # Data range check (first non-zero sample only)
+        for sample in self.X[:20]:
+            if sample.max() > 0:
+                print(f"  Data range: [{sample.min():.2f}, {sample.max():.2f}] | mean={sample.mean():.2f}, std={sample.std():.2f}")
+                break
         
         # Class distribution
         unique, counts = np.unique(self.y.astype(int), return_counts=True)
-        print(f"\n  Class distribution:")
-        for cls, cnt in zip(unique, counts):
-            print(f"    Class {cls}: {cnt} ({cnt/len(self)*100:.1f}%)")
+        print(f"  Classes: " + " | ".join([f"Class {cls}: {cnt} ({cnt/len(self)*100:.1f}%)" for cls, cnt in zip(unique, counts)]))
     
     def __len__(self) -> int:
         return len(self.X)
@@ -209,10 +197,7 @@ def create_dataloaders(
     )
     
     # Summary
-    print(f"\nDataLoaders created:")
-    print(f"  Train: {len(train_loader)} batches × {batch_size} = {len(train_dataset)} samples")
-    print(f"  Val:   {len(val_loader)} batches × {batch_size} ≈ {len(val_dataset)} samples")
-    print(f"  Workers: {num_workers}, Pin memory: {pin_memory}")
+    print(f"\nDataLoaders: Train={len(train_dataset)} samples ({len(train_loader)} batches) | Val={len(val_dataset)} samples ({len(val_loader)} batches) | Workers={num_workers}")
     
     return train_loader, val_loader
 
@@ -255,7 +240,6 @@ def create_test_dataloader(
         drop_last=False
     )
     
-    print(f"\nTest DataLoader created:")
-    print(f"  Test: {len(test_loader)} batches × {batch_size} ≈ {len(test_dataset)} samples")
+    print(f"\nTest DataLoader: {len(test_dataset)} samples ({len(test_loader)} batches)")
     
     return test_loader
