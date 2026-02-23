@@ -1,0 +1,25 @@
+# ============================================================================
+# NeuroVision AI - Production Dependencies (Minimal)
+# ============================================================================
+# Lightweight requirements for inference/deployment only
+# Use this for Docker builds to reduce image size
+
+# Deep Learning Framework (Inference)
+torch>=2.0.0
+torchvision>=0.15.0
+
+# Scientific Computing
+numpy>=1.24.0
+
+# Image Processing (Inference)
+opencv-python-headless>=4.8.0  # Headless version for production
+albumentations>=1.3.0
+pillow>=10.0.0
+
+# FastAPI & Web Server
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+python-multipart>=0.0.6
+
+# Configuration Management
+pyyaml>=6.0
