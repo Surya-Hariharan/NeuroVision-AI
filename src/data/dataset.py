@@ -1,4 +1,4 @@
-"""
+"""  
 Dataset and DataLoader utilities for brain tumor classification
 
 Handles loading preprocessed 2D slice data with 3-channel pseudo-3D input.
@@ -6,10 +6,12 @@ Supports patient-level split data with TAR-based labeling.
 """
 
 import os
+import re
 import numpy as np
+import pandas as pd
 import torch
 from torch.utils.data import Dataset, DataLoader
-from typing import Optional, Tuple, Callable
+from typing import Optional, Tuple, Callable, Union
 from pathlib import Path
 
 
@@ -243,3 +245,177 @@ def create_test_dataloader(
     print(f"\nTest DataLoader: {len(test_dataset)} samples ({len(test_loader)} batches)")
     
     return test_loader
+
+
+class BrainTumorDatasetWithPatientID(BrainTumorDataset):
+    """
+    Extended Brain Tumor Dataset that returns patient IDs
+    
+    Used for patient-level evaluation metrics.
+    Extracts patient IDs from metadata.csv or infers from filenames.
+    
+    Args:
+        data_path: Path to X data numpy array (.npy file)
+        labels_path: Path to y labels numpy array (.npy file)
+        metadata_path: Path to metadata.csv file (optional)
+        transform: Optional Albumentations transform pipeline
+        is_train: Whether this is training data
+    """
+    
+    def __init__(
+        self,
+        data_path: str,
+        labels_path: str,
+        metadata_path: Optional[str] = None,
+        transform: Optional[Callable] = None,
+        is_train: bool = True
+    ):
+        super().__init__(data_path, labels_path, transform, is_train)
+        
+        # Load patient IDs from metadata
+        self.patient_ids = self._load_patient_ids(metadata_path)
+        
+        print(f"  Unique patients: {len(set(self.patient_ids))}")
+    
+    def _load_patient_ids(self, metadata_path: Optional[str]) -> list:
+        """
+        Load patient IDs from metadata file or infer from data directory
+        
+        Args:
+            metadata_path: Path to metadata.csv
+            
+        Returns:
+            List of patient IDs (one per slice)
+        """
+        if metadata_path is not None and Path(metadata_path).exists():
+            # Load from metadata.csv
+            metadata = pd.read_csv(metadata_path)
+            
+            # Determine split from data path
+            split = self._determine_split()
+            
+            # Filter metadata for this split
+            split_meta = metadata[metadata['split'] == split].reset_index(drop=True)
+            
+            if len(split_meta) != len(self.X):
+                print(f"  WARNING: Metadata length ({len(split_meta)}) != data length ({len(self.X)})")
+                print(f"  Falling back to filename-based patient ID extraction")
+                return self._extract_patient_ids_from_filenames(split_meta)
+            
+            patient_ids = split_meta['patient_id'].tolist()
+            return patient_ids
+        else:
+            # Infer from directory structure
+            print(f"  Metadata not found, inferring patient IDs from data structure...")
+            return self._infer_patient_ids_from_indices()
+    
+    def _determine_split(self) -> str:
+        """
+        Determine split (train/val/test) from data path
+        """
+        data_path_str = str(self.data_path).lower()
+        
+        if 'train' in data_path_str:
+            return 'train'
+        elif 'val' in data_path_str:
+            return 'val'
+        elif 'test' in data_path_str:
+            return 'test'
+        else:
+            # Default to val for backward compatibility
+            return 'val'
+    
+    def _extract_patient_ids_from_filenames(self, metadata: pd.DataFrame) -> list:
+        """
+        Extract patient IDs from filenames in metadata
+        """
+        patient_ids = []
+        
+        for filename in metadata['filename']:
+            # Extract patient ID from filename (e.g., BraTS2021_00002_slice_001.npy -> BraTS2021_00002)
+            match = re.match(r'(BraTS\d+_\d+)', filename)
+            if match:
+                patient_ids.append(match.group(1))
+            else:
+                patient_ids.append('unknown')
+        
+        return patient_ids
+    
+    def _infer_patient_ids_from_indices(self) -> list:
+        """
+        Infer patient IDs by grouping consecutive slices
+        
+        Assumes slices are ordered by patient (typical for BraTS)
+        Groups ~140-155 slices per patient
+        """
+        patient_ids = []
+        slices_per_patient = 140  # Approximate for BraTS
+        
+        for idx in range(len(self.X)):
+            patient_num = idx // slices_per_patient
+            patient_ids.append(f"patient_{patient_num:04d}")
+        
+        return patient_ids
+    
+    def __getitem__(self, idx: int) -> Tuple[torch.Tensor, torch.Tensor, str]:
+        """
+        Get a single sample with patient ID
+        
+        Args:
+            idx: Sample index
+            
+        Returns:
+            image: Tensor (3, H, W) - 3-channel slice
+            label: Tensor (1,) - binary label
+            patient_id: Patient identifier string
+        """
+        image, label = super().__getitem__(idx)
+        patient_id = self.patient_ids[idx]
+        
+        return image, label, patient_id
+
+
+def create_eval_dataloader_with_patient_ids(
+    data_path: str,
+    labels_path: str,
+    metadata_path: Optional[str] = None,
+    batch_size: int = 16,
+    num_workers: int = 0,
+    transform: Optional[Callable] = None,
+    pin_memory: bool = True
+) -> DataLoader:
+    """
+    Create evaluation dataloader that returns patient IDs
+    
+    Args:
+        data_path: Path to data .npy file
+        labels_path: Path to labels .npy file
+        metadata_path: Path to metadata.csv (optional)
+        batch_size: Batch size
+        num_workers: Number of dataloader workers
+        transform: Preprocessing pipeline
+        pin_memory: Pin memory for faster GPU transfer
+        
+    Returns:
+        DataLoader with (image, label, patient_id) tuples
+    """
+    dataset = BrainTumorDatasetWithPatientID(
+        data_path=data_path,
+        labels_path=labels_path,
+        metadata_path=metadata_path,
+        transform=transform,
+        is_train=False
+    )
+    
+    loader = DataLoader(
+        dataset,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=num_workers,
+        pin_memory=pin_memory,
+        drop_last=False
+    )
+    
+    print(f"\nEvaluation DataLoader: {len(dataset)} samples ({len(loader)} batches) | {len(set(dataset.patient_ids))} patients")
+    
+    return loader

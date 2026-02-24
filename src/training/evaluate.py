@@ -27,8 +27,14 @@ sys.path.insert(0, str(project_root))
 
 from src.config import load_config
 from src.data import create_test_dataloader, get_test_transforms
+from src.data.dataset import create_eval_dataloader_with_patient_ids
 from src.models import BaselineResNet34, TumorNet34Bayes
-from src.evaluation.metrics import compute_metrics, compute_calibration_metrics
+from src.models.factory import create_model, load_checkpoint, is_bayesian_model
+from src.evaluation.metrics import (
+    compute_metrics, compute_calibration_metrics,
+    aggregate_patient_predictions, compute_patient_level_metrics,
+    plot_confusion_matrix
+)
 from src.utils.seed import set_seed
 from src.utils.logger import setup_logger
 
@@ -37,7 +43,8 @@ def evaluate_model(
     model: nn.Module,
     test_loader,
     device: str,
-    is_bayesian: bool = False
+    is_bayesian: bool = False,
+    return_patient_ids: bool = False
 ) -> dict:
     """
     Evaluate model on test set
@@ -47,20 +54,28 @@ def evaluate_model(
         test_loader: Test data loader
         device: Device to run evaluation on
         is_bayesian: Whether model outputs Bayesian predictions
+        return_patient_ids: Whether loader returns patient IDs
         
     Returns:
-        Dictionary with predictions, labels, and probabilities
+        Dictionary with predictions, labels, probabilities, and optionally patient_ids
     """
     model.eval()
     
     all_logits = []
     all_labels = []
+    all_patient_ids = [] if return_patient_ids else None
     all_logvars = [] if is_bayesian else None
     
     print("\nRunning inference on test set...")
     
     with torch.no_grad():
-        for images, labels in tqdm(test_loader, desc="Evaluating"):
+        for batch_data in tqdm(test_loader, desc="Evaluating"):
+            if return_patient_ids:
+                images, labels, patient_ids = batch_data
+                all_patient_ids.extend(patient_ids)
+            else:
+                images, labels = batch_data
+            
             images = images.to(device)
             labels = labels.to(device)
             
@@ -89,6 +104,9 @@ def evaluate_model(
         'labels': labels,
         'predictions': (probs >= 0.5).astype(int)
     }
+    
+    if return_patient_ids:
+        results['patient_ids'] = all_patient_ids
     
     if is_bayesian:
         logvars = torch.cat(all_logvars, dim=0).numpy()
@@ -147,13 +165,20 @@ def main(args):
     
     logger.info(f"Test data: {test_data_path}")
     
-    # Create test dataloader
-    test_loader = create_test_dataloader(
-        test_data_path=str(test_data_path),
-        test_labels_path=str(test_labels_path),
+    # Determine metadata path
+    metadata_path = data_root / 'metadata.csv'
+    if not metadata_path.exists():
+        logger.warning(f"Metadata not found at {metadata_path}, patient IDs will be inferred")
+        metadata_path = None
+    
+    # Create test dataloader WITH patient IDs
+    test_loader = create_eval_dataloader_with_patient_ids(
+        data_path=str(test_data_path),
+        labels_path=str(test_labels_path),
+        metadata_path=str(metadata_path) if metadata_path else None,
         batch_size=config.batch_size,
         num_workers=config.num_workers,
-        test_transform=test_transform,
+        transform=test_transform,
         pin_memory=(device.type == 'cuda')
     )
     
@@ -179,12 +204,16 @@ def main(args):
     # Check if Bayesian model
     is_bayesian_flag = is_bayesian_model(config.model_name)
     
-    # Run evaluation
-    results = evaluate_model(model, test_loader, device, is_bayesian_flag)
+    # Run evaluation WITH patient IDs
+    results = evaluate_model(
+        model, test_loader, device, is_bayesian_flag, return_patient_ids=True
+    )
     
-    # Compute metrics
-    logger.info("\nComputing metrics...")
-    metrics = compute_metrics(
+    # ================================================================
+    # SLICE-LEVEL METRICS (original evaluation)
+    # ================================================================
+    logger.info("\nComputing slice-level metrics...")
+    slice_metrics = compute_metrics(
         labels=results['labels'],
         probs=results['probs'],
         threshold=0.5
@@ -197,8 +226,26 @@ def main(args):
         n_bins=15
     )
     
-    # Combine metrics
-    all_metrics = {**metrics, **calibration}
+    # ================================================================
+    # PATIENT-LEVEL METRICS (new evaluation)
+    # ================================================================
+    logger.info("\nComputing patient-level metrics...")
+    
+    # Aggregate to patient level
+    patient_probs, patient_labels, unique_patients = aggregate_patient_predictions(
+        probs=results['probs'],
+        labels=results['labels'],
+        patient_ids=results['patient_ids']
+    )
+    
+    logger.info(f"Aggregated {len(results['labels'])} slices to {len(unique_patients)} patients")
+    
+    # Compute patient-level metrics
+    patient_metrics = compute_patient_level_metrics(
+        patient_probs=patient_probs,
+        patient_labels=patient_labels,
+        threshold=0.5
+    )
     
     # Print results
     print("\n" + "="*60)
@@ -217,12 +264,16 @@ def main(args):
     
     if is_bayesian:
         mean_uncertainty = results['aleatoric_uncertainty'].mean()
-        print(f"\nUncertainty Metrics:")
+        print(f"\n" + "-"*70)
+        print(f"UNCERTAINTY METRICS")
+        print("-"*70)
         print(f"  Mean Aleatoric Uncertainty: {mean_uncertainty:.4f}")
     
-    print("="*60)
+    print("="*70)
     
-    # Save results
+    # ================================================================
+    # SAVE RESULTS
+    # ================================================================
     output_dir = Path(args.output) if args.output else config.logs_dir / 'evaluation'
     output_dir.mkdir(parents=True, exist_ok=True)
     
@@ -230,18 +281,47 @@ def main(args):
     metrics_file = output_dir / 'test_metrics.json'
     with open(metrics_file, 'w') as f:
         json.dump(all_metrics, f, indent=2)
-    logger.info(f"Metrics saved to: {metrics_file}")
+    logger.info(f"\nMetrics saved to: {metrics_file}")
     
     # Save predictions
     predictions_file = output_dir / 'test_predictions.npz'
     np.savez(
         predictions_file,
-        labels=results['labels'],
-        probs=results['probs'],
-        predictions=results['predictions'],
-        logits=results['logits']
+        # Slice-level
+        slice_labels=results['labels'],
+        slice_probs=results['probs'],
+        slice_predictions=results['predictions'],
+        slice_logits=results['logits'],
+        patient_ids=results['patient_ids'],
+        # Patient-level
+        patient_labels=patient_labels,
+        patient_probs=patient_probs,
+        patient_predictions=(patient_probs >= 0.5).astype(int),
+        unique_patients=unique_patients
     )
     logger.info(f"Predictions saved to: {predictions_file}")
+    
+    # ================================================================
+    # PLOT CONFUSION MATRICES
+    # ================================================================
+    logger.info("\nGenerating confusion matrices...")
+    
+    # Slice-level confusion matrix
+    plot_confusion_matrix(
+        labels=results['labels'],
+        predictions=results['predictions'],
+        save_path=output_dir / 'slice_confusion_matrix.png',
+        title='Slice-Level Confusion Matrix'
+    )
+    
+    # Patient-level confusion matrix  
+    patient_predictions = (patient_probs >= 0.5).astype(int)
+    plot_confusion_matrix(
+        labels=patient_labels,
+        predictions=patient_predictions,
+        save_path=output_dir / 'patient_confusion_matrix.png',
+        title='Patient-Level Confusion Matrix'
+    )
     
     logger.info("Evaluation complete!")
     

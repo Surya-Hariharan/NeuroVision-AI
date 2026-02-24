@@ -6,11 +6,14 @@ for uncertainty evaluation.
 """
 
 import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from pathlib import Path
 from sklearn.metrics import (
     accuracy_score, precision_score, recall_score, f1_score,
     roc_auc_score, roc_curve, confusion_matrix, average_precision_score
 )
-from typing import Dict, Tuple
+from typing import Dict, Tuple, List
 
 
 def compute_metrics(
@@ -273,3 +276,155 @@ def print_metrics(metrics: Dict[str, float], prefix: str = ""):
         else:
             print(f"  {key:20s}: {value}")
     print("-" * 50)
+
+
+def aggregate_patient_predictions(
+    probs: np.ndarray,
+    labels: np.ndarray,
+    patient_ids: List[str]
+) -> Tuple[np.ndarray, np.ndarray, List[str]]:
+    """
+    Aggregate slice-level predictions to patient-level
+    
+    For each patient:
+    - Patient probability = max(slice probabilities) [any slice with tumor indicates patient has tumor]
+    - Patient label = max(slice labels) [patient has tumor if any slice has tumor]
+    
+    Args:
+        probs: Slice-level probabilities (N,)
+        labels: Slice-level ground truth labels (N,)
+        patient_ids: Patient ID for each slice (N,)
+        
+    Returns:
+        patient_probs: Patient-level probabilities (P,)
+        patient_labels: Patient-level ground truth labels (P,)
+        unique_patients: List of unique patient IDs (P,)
+    """
+    # Convert to arrays if needed
+    probs = np.asarray(probs)
+    labels = np.asarray(labels)
+    patient_ids = np.asarray(patient_ids)
+    
+    # Get unique patients
+    unique_patients = np.unique(patient_ids)
+    
+    patient_probs = []
+    patient_labels = []
+    
+    for patient_id in unique_patients:
+        # Get all slices for this patient
+        patient_mask = patient_ids == patient_id
+        patient_slice_probs = probs[patient_mask]
+        patient_slice_labels = labels[patient_mask]
+        
+        # Aggregate: max probability (any slice with tumor indicates patient has tumor)
+        patient_prob = patient_slice_probs.max()
+        patient_label = patient_slice_labels.max()
+        
+        patient_probs.append(patient_prob)
+        patient_labels.append(patient_label)
+    
+    return np.array(patient_probs), np.array(patient_labels), unique_patients.tolist()
+
+
+def compute_patient_level_metrics(
+    patient_probs: np.ndarray,
+    patient_labels: np.ndarray,
+    threshold: float = 0.5
+) -> Dict[str, float]:
+    """
+    Compute patient-level classification metrics
+    
+    Args:
+        patient_probs: Patient-level probabilities (P,)
+        patient_labels: Patient-level ground truth labels (P,)
+        threshold: Decision threshold
+        
+    Returns:
+        Dictionary with patient-level metrics
+    """
+    # Binary predictions
+    patient_preds = (patient_probs >= threshold).astype(np.int32)
+    
+    # Check if labels are binary
+    if len(np.unique(patient_labels)) < 2:
+        print("WARNING: Only one class present in patient-level labels")
+        auc = 0.5
+        ap = 0.5
+    else:
+        auc = roc_auc_score(patient_labels, patient_probs)
+        ap = average_precision_score(patient_labels, patient_probs)
+    
+    metrics = {
+        'patient_accuracy': float(accuracy_score(patient_labels, patient_preds)),
+        'patient_precision': float(precision_score(patient_labels, patient_preds, zero_division=0)),
+        'patient_recall': float(recall_score(patient_labels, patient_preds, zero_division=0)),
+        'patient_f1': float(f1_score(patient_labels, patient_preds, zero_division=0)),
+        'patient_auc': float(auc),
+        'patient_avg_precision': float(ap),
+        'patient_threshold': float(threshold),
+        'num_patients': len(patient_labels)
+    }
+    
+    # Add confusion matrix components
+    if len(np.unique(patient_labels)) >= 2:
+        tn, fp, fn, tp = confusion_matrix(patient_labels, patient_preds).ravel()
+        metrics.update({
+            'patient_true_negatives': int(tn),
+            'patient_false_positives': int(fp),
+            'patient_false_negatives': int(fn),
+            'patient_true_positives': int(tp),
+            'patient_specificity': float(tn / (tn + fp)) if (tn + fp) > 0 else 0.0,
+            'patient_sensitivity': float(tp / (tp + fn)) if (tp + fn) > 0 else 0.0
+        })
+    
+    return metrics
+
+
+def plot_confusion_matrix(
+    labels: np.ndarray,
+    predictions: np.ndarray,
+    save_path: str,
+    title: str = "Confusion Matrix",
+    class_names: List[str] = ['No Tumor', 'Tumor']
+):
+    """
+    Plot and save confusion matrix
+    
+    Args:
+        labels: Ground truth labels
+        predictions: Predicted labels
+        save_path: Path to save the plot
+        title: Plot title
+        class_names: Names for each class
+    """
+    # Compute confusion matrix
+    cm = confusion_matrix(labels, predictions)
+    
+    # Create figure
+    plt.figure(figsize=(8, 6))
+    
+    # Plot heatmap
+    sns.heatmap(
+        cm,
+        annot=True,
+        fmt='d',
+        cmap='Blues',
+        xticklabels=class_names,
+        yticklabels=class_names,
+        cbar=True,
+        square=True
+    )
+    
+    plt.title(title, fontsize=14, fontweight='bold')
+    plt.ylabel('True Label', fontsize=12)
+    plt.xlabel('Predicted Label', fontsize=12)
+    plt.tight_layout()
+    
+    # Save figure
+    save_path = Path(save_path)
+    save_path.parent.mkdir(parents=True, exist_ok=True)
+    plt.savefig(save_path, dpi=150, bbox_inches='tight')
+    plt.close()
+    
+    print(f"Confusion matrix saved to: {save_path}")
