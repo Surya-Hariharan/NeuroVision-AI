@@ -7,8 +7,9 @@ Independent of training code and datasets.
 
 import os
 import sys
+import time
 from pathlib import Path
-from typing import Union, Tuple, Optional
+from typing import Union, Tuple, Optional, Dict
 import torch
 import torch.nn as nn
 import numpy as np
@@ -57,14 +58,21 @@ class BrainTumorInference:
         else:
             self.device = torch.device(device)
         
-        # Load model
+        # Load model (DO NOT set to eval mode here - controlled per prediction)
         self.model = self._load_model()
-        self.model.eval()
+        
+        # Load MC Dropout configuration from environment variables
+        self.mc_dropout_samples = int(os.getenv('MC_DROPOUT_SAMPLES', '20'))
+        self.uncertainty_threshold = float(os.getenv('UNCERTAINTY_THRESHOLD', '0.45'))
         
         # Setup preprocessing
         self.transform = self._get_inference_transforms()
         
+        # Validate dropout layers exist
+        self._validate_dropout_layers()
+        
         print(f"Model loaded: {self.model_path} | Device: {self.device} | Architecture: {self.model_name}")
+        print(f"MC Dropout config: samples={self.mc_dropout_samples}, uncertainty_threshold={self.uncertainty_threshold}")
     
     def _load_model(self) -> nn.Module:
         """Load model from checkpoint"""
@@ -90,6 +98,20 @@ class BrainTumorInference:
         
         model = model.to(self.device)
         return model
+    
+    def _validate_dropout_layers(self):
+        """Validate that model has dropout layers for MC Dropout"""
+        dropout_count = sum(1 for m in self.model.modules() if isinstance(m, nn.Dropout))
+        if dropout_count == 0:
+            print(f"WARNING: No dropout layers found in model. MC Dropout will not provide uncertainty estimates.")
+        else:
+            print(f"Found {dropout_count} dropout layer(s) for MC Dropout uncertainty estimation.")
+    
+    def _freeze_batchnorm(self):
+        """Freeze BatchNorm layers to eval mode while keeping dropout active"""
+        for module in self.model.modules():
+            if isinstance(module, (nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d)):
+                module.eval()
     
     def _get_inference_transforms(self) -> A.Compose:
         """
@@ -160,21 +182,26 @@ class BrainTumorInference:
         
         return tensor
     
-    @torch.no_grad()
     def predict(
         self,
         image: Union[str, Path, np.ndarray, Image.Image],
-        return_probability: bool = True
-    ) -> Union[float, int]:
+        use_mc_dropout: bool = False,
+        return_probability: bool = True,
+        return_uncertainty: bool = False
+    ) -> Union[float, int, Dict]:
         """
-        Make prediction on a single image
+        Make prediction on a single image with optional MC Dropout uncertainty
         
         Args:
             image: Input image (file path, numpy array, or PIL Image)
+            use_mc_dropout: If True, use MC Dropout for uncertainty estimation
             return_probability: If True, return probability. If False, return class (0 or 1)
+            return_uncertainty: If True, return full uncertainty dict (only with use_mc_dropout=True)
             
         Returns:
-            Prediction probability (0-1) or class label (0 or 1)
+            - If return_uncertainty=True: Dictionary with prediction, uncertainty, and metadata
+            - Elif return_probability=True: Prediction probability (0-1)
+            - Else: Class label (0 or 1)
         """
         # Preprocess
         tensor = self.preprocess_image(image).to(self.device)
@@ -184,18 +211,116 @@ class BrainTumorInference:
         if input_min < -6 or input_max > 6 or abs(input_mean) > 1.0:
             print(f"WARNING: Input tensor may have normalization mismatch. Range: [{input_min:.2f}, {input_max:.2f}], Mean: {input_mean:.2f}")
         
-        # Safety check for NaN valores
+        # Safety check for NaN values
         if torch.isnan(tensor).any():
             raise ValueError("NaN detected in input tensor. Check preprocessing pipeline.")
         
-        # Inference
+        # Choose inference mode
+        if use_mc_dropout:
+            result = self._predict_mc_dropout(tensor, return_uncertainty)
+        else:
+            result = self._predict_deterministic(tensor)
+        
+        # Format output
+        if return_uncertainty and use_mc_dropout:
+            return result  # Full dict
+        elif return_probability:
+            return result if isinstance(result, float) else result['probability']
+        else:
+            prob = result if isinstance(result, float) else result['probability']
+            return int(prob > 0.5)
+    
+    @torch.no_grad()
+    def _predict_deterministic(self, tensor: torch.Tensor) -> float:
+        """
+        Standard deterministic inference (dropout disabled)
+        
+        Args:
+            tensor: Preprocessed input tensor (1, C, H, W)
+            
+        Returns:
+            Prediction probability
+        """
+        self.model.eval()  # Disable dropout
+        
+        start_time = time.perf_counter()
         logits = self.model(tensor)
+        latency_ms = (time.perf_counter() - start_time) * 1000
+        
         probability = torch.sigmoid(logits).item()
         
-        if return_probability:
-            return probability
+        return probability
+    
+    @torch.no_grad()
+    def _predict_mc_dropout(self, tensor: torch.Tensor, return_full_dict: bool = False) -> Union[float, Dict]:
+        """
+        MC Dropout inference with uncertainty estimation (batched for efficiency)
+        
+        Args:
+            tensor: Preprocessed input tensor (1, C, H, W)
+            return_full_dict: If True, return full uncertainty dictionary
+            
+        Returns:
+            If return_full_dict: Dictionary with prediction, uncertainty, and metadata
+            Else: Mean probability
+        """
+        # Set model to train mode to enable dropout
+        self.model.train()
+        # But freeze BatchNorm layers to prevent statistics updates
+        self._freeze_batchnorm()
+        
+        start_time = time.perf_counter()
+        
+        # BATCHED MC DROPOUT: Repeat input tensor for all MC samples
+        # Shape: (mc_samples, C, H, W)
+        tensor_mc = tensor.repeat(self.mc_dropout_samples, 1, 1, 1)
+        
+        # Single batched forward pass (efficient!)
+        logits_mc = self.model(tensor_mc)  # (mc_samples, 1)
+        probs_mc = torch.sigmoid(logits_mc).squeeze(1)  # (mc_samples,)
+        
+        # Compute statistics
+        mean_prob = probs_mc.mean().item()
+        variance = probs_mc.var().item()
+        std = probs_mc.std().item()
+        
+        # Compute predictive entropy: H[y|x] = -Σ p(y|x) log p(y|x)
+        # For binary classification: H = -p*log(p) - (1-p)*log(1-p)
+        eps = 1e-8
+        mean_prob_clamped = torch.clamp(probs_mc.mean(), eps, 1 - eps)
+        entropy = -(mean_prob_clamped * torch.log(mean_prob_clamped) + 
+                   (1 - mean_prob_clamped) * torch.log(1 - mean_prob_clamped)).item()
+        
+        latency_ms = (time.perf_counter() - start_time) * 1000
+        
+        # Safety check: Ensure entropy is non-zero (validates MC dropout is active)
+        if std < 1e-6:
+            print(f"WARNING: MC Dropout std is near zero ({std:.6f}). Dropout may not be active!")
+        
+        # Uncertainty rejection logic
+        rejected = entropy > self.uncertainty_threshold
+        
+        if rejected:
+            prediction_label = "uncertain"
         else:
-            return int(probability > 0.5)
+            prediction_label = "tumor" if mean_prob > 0.5 else "non_tumor"
+        
+        if not return_full_dict:
+            return mean_prob
+        
+        # Return full uncertainty information
+        return {
+            'probability': mean_prob,
+            'prediction': prediction_label,
+            'variance': variance,
+            'std': std,
+            'entropy': entropy,
+            'rejected': rejected,
+            'mc_samples': self.mc_dropout_samples,
+            'uncertainty_threshold': self.uncertainty_threshold,
+            'latency_ms': latency_ms,
+            'mode': 'mc_dropout'
+        }
     
     @torch.no_grad()
     def predict_batch(

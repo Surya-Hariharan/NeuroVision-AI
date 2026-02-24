@@ -39,7 +39,7 @@ class MCDropoutInference:
     @torch.no_grad()
     def predict(self, x: torch.Tensor) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
         """
-        Perform MC Dropout inference
+        Perform BATCHED MC Dropout inference (efficient single forward pass)
         
         Args:
             x: Input tensor (B, C, H, W)
@@ -51,54 +51,72 @@ class MCDropoutInference:
                 - aleatoric: Mean predicted variance
                 - total: Combined uncertainty
                 - std: Standard deviation of predictions
+                - entropy: Predictive entropy
         """
-        self.model.train()  # Enable dropout
+        # Enable dropout, freeze BatchNorm
+        self.model.train()
+        self._freeze_batchnorm()
         
-        predictions = []
-        aleatoric_vars = []
+        batch_size = x.size(0)
         
-        # Perform multiple forward passes
-        for _ in range(self.n_samples):
-            if hasattr(self.model, 'forward') and 'logvar' in str(self.model.forward.__code__.co_varnames):
-                # Bayesian model with aleatoric uncertainty
-                logits, logvar, _ = self.model(x)
-                probs = torch.sigmoid(logits)
-                predictions.append(probs)
-                aleatoric_vars.append(torch.exp(logvar))
-            else:
-                # Standard model
-                logits = self.model(x)
-                probs = torch.sigmoid(logits)
-                predictions.append(probs)
+        # BATCHED APPROACH: Repeat input for all MC samples
+        # Shape: (B * n_samples, C, H, W)
+        x_mc = x.repeat(self.n_samples, 1, 1, 1)
         
-        # Stack predictions
-        predictions = torch.stack(predictions, dim=0)  # (n_samples, B, 1)
+        # Single forward pass through all samples (efficient!)
+        if hasattr(self.model, 'forward') and 'logvar' in str(self.model.forward.__code__.co_varnames):
+            # Bayesian model with aleatoric uncertainty
+            logits_mc, logvar_mc, _ = self.model(x_mc)
+            probs_mc = torch.sigmoid(logits_mc)
+            # Reshape: (n_samples, B, 1)
+            probs_mc = probs_mc.view(self.n_samples, batch_size, -1)
+            logvar_mc = logvar_mc.view(self.n_samples, batch_size, -1)
+            aleatoric_vars = torch.exp(logvar_mc)
+            aleatoric_uncertainty = aleatoric_vars.mean(dim=0).sqrt().squeeze(-1)  # (B,)
+        else:
+            # Standard model
+            logits_mc = self.model(x_mc)
+            probs_mc = torch.sigmoid(logits_mc)
+            # Reshape: (n_samples, B, 1)
+            probs_mc = probs_mc.view(self.n_samples, batch_size, -1)
+            aleatoric_uncertainty = torch.zeros(batch_size, device=x.device)
         
         # Compute mean and epistemic uncertainty
-        mean_prob = predictions.mean(dim=0).squeeze(1)  # (B,)
-        epistemic_uncertainty = predictions.std(dim=0).squeeze(1)  # (B,)
-        
-        # Compute aleatoric uncertainty if available
-        if aleatoric_vars:
-            aleatoric_vars = torch.stack(aleatoric_vars, dim=0)  # (n_samples, B, 1)
-            aleatoric_uncertainty = aleatoric_vars.mean(dim=0).sqrt().squeeze(1)  # (B,)
-        else:
-            aleatoric_uncertainty = torch.zeros_like(mean_prob)
+        mean_prob = probs_mc.mean(dim=0).squeeze(-1)  # (B,)
+        epistemic_uncertainty = probs_mc.std(dim=0).squeeze(-1)  # (B,)
         
         # Total uncertainty (via law of total variance)
         total_uncertainty = torch.sqrt(
             epistemic_uncertainty ** 2 + aleatoric_uncertainty ** 2 + 1e-8
         )
         
+        # Compute predictive entropy (measure of uncertainty)
+        # H[y|x] = -Σ p(y|x) log p(y|x)
+        eps = 1e-8
+        mean_prob_clamped = torch.clamp(mean_prob, eps, 1 - eps)
+        entropy = -(mean_prob_clamped * torch.log(mean_prob_clamped) + 
+                   (1 - mean_prob_clamped) * torch.log(1 - mean_prob_clamped))
+        
+        # Safety check: Ensure dropout is active
+        if epistemic_uncertainty.max() < 1e-6:
+            print("WARNING: MC Dropout epistemic uncertainty is near zero. Dropout may not be active!")
+        
         uncertainty_dict = {
             'epistemic': epistemic_uncertainty,
             'aleatoric': aleatoric_uncertainty,
             'total': total_uncertainty,
             'std': epistemic_uncertainty,
+            'entropy': entropy,
             'mean': mean_prob
         }
         
         return mean_prob, uncertainty_dict
+    
+    def _freeze_batchnorm(self):
+        """Freeze BatchNorm layers to eval mode while keeping dropout active"""
+        for module in self.model.modules():
+            if isinstance(module, (nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d)):
+                module.eval()
     
     def predict_with_confidence(
         self, 
