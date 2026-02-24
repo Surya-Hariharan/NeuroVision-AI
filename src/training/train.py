@@ -57,8 +57,9 @@ def main(args):
     
     # Device setup
     device = torch.device(config.device if torch.cuda.is_available() else 'cpu')
-    logger.info(f"Using device: {device}")
-    Device: {device}" + (f" ({torch.cuda.get_device_name(0)})" if device.type == 'cuda' else "")
+    device_info = f"Using device: {device}" + (f" ({torch.cuda.get_device_name(0)})" if device.type == 'cuda' else "")
+    logger.info(device_info)
+    
     # Create data transforms
     img_size = config.get('data.img_size', 224)
     train_transform = get_train_transforms(img_size=img_size)
@@ -76,7 +77,8 @@ def main(args):
     logger.info(f"  Val data: {val_data_path}")
     
     # Create dataloaders
-    train_loader, Train: {train_data_path} | Valtrain_data_path),
+    train_loader, val_loader = create_dataloaders(
+        train_data_path=str(train_data_path),
         train_labels_path=str(train_labels_path),
         val_data_path=str(val_data_path),
         val_labels_path=str(val_labels_path),
