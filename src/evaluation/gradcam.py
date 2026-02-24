@@ -108,6 +108,55 @@ class GradCAMpp:
         
         return cam
     
+    def generate_cam(self, x: torch.Tensor, target_class: Optional[int] = None) -> np.ndarray:
+        """
+        Generate Grad-CAM++ heatmap (convenience method)
+        
+        Performs forward pass, backward pass, and generates CAM in one call.
+        
+        Args:
+            x: Input tensor (B, C, H, W)
+            target_class: Target class index (None for highest prediction)
+            
+        Returns:
+            cam: Class activation map (H, W) as numpy array in [0, 1]
+        """
+        # Forward pass
+        logits = self.model(x)
+        if isinstance(logits, tuple):
+            logits = logits[0]
+        
+        # Determine target class
+        if target_class is None:
+            target_class = logits.argmax(dim=1).item() if logits.shape[1] > 1 else 0
+        
+        # Zero gradients
+        self.model.zero_grad()
+        
+        # Backward pass for binary classification
+        if logits.shape[1] == 1:
+            # For binary classification with single output
+            score = logits[:, 0]
+        else:
+            # For multi-class
+            score = logits[:, target_class]
+        
+        score.backward()
+        
+        # Generate CAM
+        cam = self.generate(logits)
+        
+        # Resize to input size
+        cam_resized = F.interpolate(
+            cam.unsqueeze(1),
+            size=(x.shape[2], x.shape[3]),
+            mode='bilinear',
+            align_corners=False
+        ).squeeze(1)
+        
+        # Return as numpy array
+        return cam_resized[0].cpu().numpy()
+    
     @staticmethod
     def _normalize_cam(cam: torch.Tensor) -> torch.Tensor:
         """
