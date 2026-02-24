@@ -121,9 +121,15 @@ def main(args):
     logger.info(f"  Batch size: {config.batch_size}")
     logger.info(f"  Learning rate: {config.learning_rate}")
     logger.info(f"  Mixed precision: {config.get('training.use_amp', True)}")
-    f"Training: {config.epochs} epochs | Batch size: {config.batch_size} | LR: {config.learning_rate} | AMPeted successfully!")
+    
+    try:
+        history = trainer.train()
+        
+        logger.info("\n" + "="*70)
+        logger.info("Training completed successfully!")
         logger.info(f"Best validation AUC: {trainer.best_auc:.4f}")
         logger.info(f"Best model saved to: {trainer.checkpoint_dir}")
+        logger.info("="*70)
         
         return history
         
