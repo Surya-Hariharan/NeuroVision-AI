@@ -230,19 +230,3 @@ def create_baseline_resnet34(
     )
     
     return model
-
-
-if __name__ == '__main__':
-    """Test model instantiation"""
-    model = create_baseline_resnet34()
-    print(model)
-    
-    # Test forward pass
-    x = torch.randn(2, 3, 224, 224)
-    logits = model(x)
-    print(f"\nInput shape: {x.shape}")
-    print(f"Output shape: {logits.shape}")
-    
-    # Test feature extraction
-    features = model.extract_features(x)
-    print(f"Feature shape: {features.shape}")
