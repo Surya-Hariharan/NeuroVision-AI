@@ -247,22 +247,48 @@ def main(args):
         threshold=0.5
     )
     
-    # Print results
-    print("\n" + "="*60)
-    print("EVALUATION RESULTS")
-    print("="*60)
-    print(f"Test Samples: {len(results['labels'])}")
-    print(f"\nClassification Metrics:")
-    print(f"  Accuracy:  {metrics['accuracy']:.4f}")
-    print(f"  Precision: {metrics['precision']:.4f}")
-    print(f"  Recall:    {metrics['recall']:.4f}")
-    print(f"  F1 Score:  {metrics['f1']:.4f}")
-    print(f"  AUC-ROC:   {metrics['auc']:.4f}")
-    print(f"\nCalibration Metrics:")
-    print(f"  ECE: {calibration['ece']:.4f}")
-    print(f"  MCE: {calibration['mce']:.4f}")
+    # Combine all metrics
+    all_metrics = {**slice_metrics, **calibration, **patient_metrics}
     
-    if is_bayesian:
+    # ================================================================
+    # PRINT RESULTS (both slice and patient-level)
+    # ================================================================
+    print("\n" + "="*70)
+    print("EVALUATION RESULTS")
+    print("="*70)
+    print(f"Total Samples: {len(results['labels'])} slices | {len(unique_patients)} patients")
+    
+    # Slice-Level Metrics
+    print("\n" + "-"*70)
+    print("SLICE-LEVEL METRICS")
+    print("-"*70)
+    print(f"  Accuracy:  {slice_metrics['accuracy']:.4f}")
+    print(f"  Precision: {slice_metrics['precision']:.4f}")
+    print(f"  Recall:    {slice_metrics['recall']:.4f}")
+    print(f"  F1 Score:  {slice_metrics['f1_score']:.4f}")
+    print(f"  AUC-ROC:   {slice_metrics['roc_auc']:.4f}")
+    print(f"\n  Calibration:")
+    print(f"    ECE: {calibration['ece']:.4f}")
+    print(f"    MCE: {calibration['mce']:.4f}")
+    
+    # Patient-Level Metrics
+    print("\n" + "-"*70)
+    print("PATIENT-LEVEL METRICS")
+    print("-"*70)
+    print(f"  Accuracy:    {patient_metrics['patient_accuracy']:.4f}")
+    print(f"  Precision:   {patient_metrics['patient_precision']:.4f}")
+    print(f"  Recall:      {patient_metrics['patient_recall']:.4f}")
+    print(f"  F1 Score:    {patient_metrics['patient_f1']:.4f}")
+    print(f"  AUC-ROC:     {patient_metrics['patient_auc']:.4f}")
+    print(f"  Sensitivity: {patient_metrics['patient_sensitivity']:.4f}")
+    print(f"  Specificity: {patient_metrics['patient_specificity']:.4f}")
+    
+    if 'patient_true_positives' in patient_metrics:
+        print(f"\n  Confusion Matrix:")
+        print(f"    TP: {patient_metrics['patient_true_positives']}  FN: {patient_metrics['patient_false_negatives']}")
+        print(f"    FP: {patient_metrics['patient_false_positives']}  TN: {patient_metrics['patient_true_negatives']}")
+    
+    if is_bayesian_flag:
         mean_uncertainty = results['aleatoric_uncertainty'].mean()
         print(f"\n" + "-"*70)
         print(f"UNCERTAINTY METRICS")
