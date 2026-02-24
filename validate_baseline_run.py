@@ -48,10 +48,10 @@ def validate_first_batch(config):
     
     # Check data files exist
     print(f"\n✓ Checking data files...")
-    train_data = Path(config.data_root) / config.train_data
-    train_labels = Path(config.data_root) / config.train_labels
-    val_data = Path(config.data_root) / config.val_data
-    val_labels = Path(config.data_root) / config.val_labels
+    train_data = Path(config.data_root) / config.get('data.train_data')
+    train_labels = Path(config.data_root) / config.get('data.train_labels')
+    val_data = Path(config.data_root) / config.get('data.val_data')
+    val_labels = Path(config.data_root) / config.get('data.val_labels')
     
     for path, name in [
         (train_data, "Train data"),
@@ -64,10 +64,24 @@ def validate_first_batch(config):
     
     # 2. Create dataloaders
     print(f"\n✓ Creating dataloaders...")
+    img_size = config.get('data.img_size', 224)
+    
+    # Build file paths
+    data_root = Path(config.data_root)
+    train_data_path = data_root / config['data']['train_data']
+    train_labels_path = data_root / config['data']['train_labels']
+    val_data_path = data_root / config['data']['val_data']
+    val_labels_path = data_root / config['data']['val_labels']
+    
     train_loader, val_loader = create_dataloaders(
-        config,
-        train_transforms=get_train_transforms(img_size=config.img_size),
-        val_transforms=get_val_transforms(img_size=config.img_size)
+        train_data_path=str(train_data_path),
+        train_labels_path=str(train_labels_path),
+        val_data_path=str(val_data_path),
+        val_labels_path=str(val_labels_path),
+        batch_size=config.batch_size,
+        num_workers=config.num_workers,
+        train_transform=get_train_transforms(img_size=img_size),
+        val_transform=get_val_transforms(img_size=img_size)
     )
     
     print(f"  Train batches: {len(train_loader)}")

@@ -1,0 +1,81 @@
+# Baseline Sanity Check Configuration (5 epochs)
+# Model: BaselineResNet34 (Standard ResNet34)
+
+# Experiment settings
+experiment_name: "baseline_sanity_check"
+seed: 42
+deterministic: false
+
+# Model architecture
+model:
+  name: "BaselineResNet34"
+  dropout_p: 0.4
+  num_classes: 1
+  freeze_backbone: false
+
+# Data settings
+data:
+  root_dir: "data/processed_zscore_v1"
+  train_data: "X_train.npy"
+  train_labels: "y_train.npy"
+  val_data: "X_val.npy"
+  val_labels: "y_val.npy"
+  img_size: 224
+  num_workers: 0
+
+# Training hyperparameters - SANITY CHECK (5 epochs)
+training:
+  batch_size: 16
+  epochs: 5  # REDUCED FOR SANITY CHECK
+  learning_rate: 0.0001
+  weight_decay: 0.0001
+  optimizer: "AdamW"
+  
+  # Loss function
+  loss:
+    type: "focal"
+    focal_alpha: 1.0
+    focal_gamma: 2.0
+  
+  # Learning rate scheduler
+  scheduler:
+    type: "CosineAnnealingWarmRestarts"
+    T_0: 5
+    T_mult: 2
+    eta_min: 0.000001
+  
+  # Mixed precision training
+  use_amp: true
+  
+  # Early stopping
+  early_stopping:
+    patience: 6
+    min_delta: 0.0001
+    metric: "val_auc"
+    mode: "max"
+
+# Augmentation
+augmentation:
+  elastic_transform: true
+  rotation_limit: 15
+  shift_limit: 0.05
+  scale_limit: 0.1
+  brightness_contrast: true
+  gaussian_noise: true
+
+# Evaluation
+evaluation:
+  mc_dropout_samples: 20
+  compute_calibration: true
+  calibration_bins: 15
+  generate_gradcam: false  # Disable for sanity check
+  save_predictions: false  # Disable for sanity check
+
+# Paths
+paths:
+  checkpoints_dir: "results/checkpoints/sanity"
+  logs_dir: "experiments/sanity" 
+  visualization_dir: "results/visualizations/sanity"
+
+# Device
+device: "cuda"
