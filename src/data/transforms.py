@@ -10,6 +10,24 @@ import albumentations as A
 from albumentations.pytorch import ToTensorV2
 
 
+def get_transforms(augment: bool = True, img_size: int = 224):
+    """
+    Unified interface for getting transforms based on augmentation flag
+    
+    Args:
+        augment: If True, returns training transforms with augmentation.
+                 If False, returns validation transforms without augmentation.
+        img_size: Target image size (height and width)
+        
+    Returns:
+        Albumentations composition pipeline
+    """
+    if augment:
+        return get_train_transforms(img_size)
+    else:
+        return get_val_transforms(img_size)
+
+
 def get_train_transforms(img_size: int = 224):
     """
     Training augmentation pipeline for brain MRI slices

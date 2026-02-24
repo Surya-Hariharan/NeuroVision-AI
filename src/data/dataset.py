@@ -27,33 +27,44 @@ class BrainTumorDataset(Dataset):
         - y: (N,) - binary labels (0: TAR < 1%, 1: TAR >= 1%)
     
     Args:
-        data_path: Path to X data numpy array (.npy file)
-        labels_path: Path to y labels numpy array (.npy file)
+        data_path: Path to X data numpy array (.npy file) or numpy array directly
+        labels_path: Path to y labels numpy array (.npy file) or numpy array directly
         transform: Optional Albumentations transform pipeline
         is_train: Whether this is training data (for logging purposes)
     """
     
     def __init__(
         self,
-        data_path: str,
-        labels_path: str,
+        data_path: Union[str, np.ndarray],
+        labels_path: Union[str, np.ndarray],
         transform: Optional[Callable] = None,
         is_train: bool = True
     ):
-        self.data_path = Path(data_path)
-        self.labels_path = Path(labels_path)
         self.transform = transform
         self.is_train = is_train
         
-        # Validate paths
-        if not self.data_path.exists():
-            raise FileNotFoundError(f"Data file not found: {data_path}")
-        if not self.labels_path.exists():
-            raise FileNotFoundError(f"Labels file not found: {labels_path}")
+        # Handle both file paths and numpy arrays
+        if isinstance(data_path, np.ndarray):
+            # Direct numpy array input
+            self.X = data_path
+            self.data_path = None
+        else:
+            # File path input
+            self.data_path = Path(data_path)
+            if not self.data_path.exists():
+                raise FileNotFoundError(f"Data file not found: {data_path}")
+            self.X = np.load(str(data_path))
         
-        # Load data
-        self.X = np.load(str(data_path))
-        self.y = np.load(str(labels_path))
+        if isinstance(labels_path, np.ndarray):
+            # Direct numpy array input
+            self.y = labels_path
+            self.labels_path = None
+        else:
+            # File path input
+            self.labels_path = Path(labels_path)
+            if not self.labels_path.exists():
+                raise FileNotFoundError(f"Labels file not found: {labels_path}")
+            self.y = np.load(str(labels_path))
         
         # Convert to float32 if needed
         if self.X.dtype != np.float32:
@@ -79,6 +90,16 @@ class BrainTumorDataset(Dataset):
         # Class distribution
         unique, counts = np.unique(self.y.astype(int), return_counts=True)
         print(f"  Classes: " + " | ".join([f"Class {cls}: {cnt} ({cnt/len(self)*100:.1f}%)" for cls, cnt in zip(unique, counts)]))
+    
+    @property
+    def data(self) -> np.ndarray:
+        """Alias for X data (for backward compatibility)"""
+        return self.X
+    
+    @property
+    def labels(self) -> np.ndarray:
+        """Alias for y labels (for backward compatibility)"""
+        return self.y
     
     def __len__(self) -> int:
         return len(self.X)
