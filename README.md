@@ -71,9 +71,6 @@ NeuroVision AI/
 ├── experiments/                  # Experiment outputs
 │   └── baseline/
 │
-├── notebooks/                    # Jupyter notebooks
-│   └── 2D/
-│
 ├── results/                      # Evaluation results
 │
 ├── requirements.txt
@@ -302,15 +299,6 @@ NeuroVision AI/
 ├── configs/                      # Experiment configurations
 │   ├── default.yaml             # TumorNet34Bayes configuration
 │   └── baseline.yaml            # BaselineResNet34 configuration
-│
-├── notebooks/                    # Jupyter notebooks for exploration
-│   └── 2D/                      # 2D classification notebooks
-│       ├── 01_preprocessing.ipynb
-│       ├── 02_model_building.ipynb
-│       ├── 03_training.ipynb
-│       ├── 04_evaluation.ipynb
-│       ├── 05_visualizations.ipynb
-│       └── 06_inference_demo.ipynb
 │
 ├── experiments/                  # Saved experiment results
 ├── results/                      # Evaluation outputs
