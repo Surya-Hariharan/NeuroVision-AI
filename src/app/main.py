@@ -21,16 +21,19 @@ import numpy as np
 from PIL import Image
 
 from fastapi import FastAPI, File, UploadFile, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import uvicorn
+import base64
+import cv2
 
 # Add project root to path
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
 from src.app.inference import BrainTumorInference
+from src.evaluation.gradcam import GradCAMpp, apply_colormap, overlay_cam_on_image
 
 
 # ============================================================================
@@ -63,6 +66,30 @@ class PredictionResponse(BaseModel):
                 "prediction": "Tumor",
                 "confidence": 0.89,
                 "probability": 0.89
+            }
+        }
+
+
+class PredictionWithVisualizationResponse(BaseModel):
+    """Response model for predictions with Grad-CAM visualization"""
+    prediction: str
+    confidence: float
+    probability: float
+    gradcam_overlay: str  # Base64 encoded image
+    uncertainty: Optional[dict] = None
+    
+    class Config:
+        schema_extra = {
+            "example": {
+                "prediction": "Tumor",
+                "confidence": 0.89,
+                "probability": 0.89,
+                "gradcam_overlay": "data:image/png;base64,iVBORw0KG...",
+                "uncertainty": {
+                    "entropy": 0.12,
+                    "std": 0.05,
+                    "rejected": False
+                }
             }
         }
 
@@ -287,6 +314,102 @@ async def predict_batch(files: list[UploadFile] = File(...)):
         raise HTTPException(
             status_code=500,
             detail=f"Batch prediction failed: {str(e)}"
+        )
+
+
+@app.post("/predict/visualize", response_model=PredictionWithVisualizationResponse, tags=["Prediction"])
+async def predict_with_visualization(
+    file: UploadFile = File(...),
+    use_mc_dropout: bool = False
+):
+    """
+    Predict tumor presence with Grad-CAM++ visualization overlay
+    
+    Args:
+        file: Uploaded image file (PNG, JPG, JPEG)
+        use_mc_dropout: Use MC Dropout for uncertainty estimation
+        
+    Returns:
+        PredictionWithVisualizationResponse with prediction, confidence, and Grad-CAM overlay
+        
+    Raises:
+        HTTPException: If model not loaded or prediction fails
+    """
+    # Check if model is loaded
+    if inference_model is None:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Model not loaded. Please ensure model exists at {MODEL_PATH}"
+        )
+    
+    # Validate file type
+    if not file.content_type.startswith('image/'):
+        raise HTTPException(
+            status_code=400,
+            detail="File must be an image (PNG, JPG, JPEG)"
+        )
+    
+    try:
+        # Read image
+        contents = await file.read()
+        image = Image.open(io.BytesIO(contents)).convert('RGB')
+        original_image = np.array(image)
+        
+        # Make prediction
+        label, confidence = inference_model.get_prediction_with_confidence(image)
+        
+        # Get uncertainty if requested
+        uncertainty_info = None
+        if use_mc_dropout:
+            uncertainty_result = inference_model.predict(
+                image, 
+                use_mc_dropout=True, 
+                return_uncertainty=True
+            )
+            probability = uncertainty_result['probability']
+            uncertainty_info = {
+                'entropy': uncertainty_result['entropy'],
+                'std': uncertainty_result['std'],
+                'variance': uncertainty_result['variance'],
+                'rejected': uncertainty_result['rejected'],
+                'mc_samples': uncertainty_result['mc_samples']
+            }
+        else:
+            probability = inference_model.predict(image, return_probability=True)
+        
+        # Generate Grad-CAM++
+        tensor = inference_model.preprocess_image(image).to(inference_model.device)
+        
+        # Create GradCAM object
+        gradcam = GradCAMpp(inference_model.model, target_layer='layer4')
+        
+        # Generate heatmap
+        cam = gradcam.generate_cam(tensor)
+        
+        # Apply colormap and overlay
+        overlay = overlay_cam_on_image(original_image, cam, alpha=0.5)
+        
+        # Convert overlay to base64
+        _, buffer = cv2.imencode('.png', cv2.cvtColor(overlay, cv2.COLOR_RGB2BGR))
+        img_base64 = base64.b64encode(buffer).decode('utf-8')
+        img_data_uri = f"data:image/png;base64,{img_base64}"
+        
+        # Cleanup
+        gradcam.remove()
+        
+        # Return response
+        return PredictionWithVisualizationResponse(
+            prediction=label,
+            confidence=float(confidence),
+            probability=float(probability),
+            gradcam_overlay=img_data_uri,
+            uncertainty=uncertainty_info
+        )
+    
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Prediction with visualization failed: {str(e)}"
         )
 
 
