@@ -62,7 +62,8 @@ profile_default/
 ipython_config.py
 
 # ===== IDE & Editor Files =====
-.vscode/
+# Keep .vscode/ workspace settings for consistent development environment
+# .vscode/ - Removed from ignore to track workspace configuration
 .idea/
 *.sublime-workspace
 *.sublime-project
