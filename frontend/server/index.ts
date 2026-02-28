@@ -2,6 +2,14 @@ import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
+import { config } from "./config";
+import { 
+  errorLogger, 
+  errorHandler, 
+  notFoundHandler,
+  timeoutHandler 
+} from "./middleware/error.middleware";
+import { mlInferenceService } from "./services/ml-inference.service";
 
 const app = express();
 const httpServer = createServer(app);
@@ -12,16 +20,26 @@ declare module "http" {
   }
 }
 
+// Print configuration on startup
+config.printConfig();
+
+// Request timeout middleware (30 seconds for most routes)
+app.use(timeoutHandler(30000));
+
+// Body parsing middleware
 app.use(
   express.json({
-    limit: '50mb',
+    limit: config.get().requestSizeLimit,
     verify: (req, _res, buf) => {
       req.rawBody = buf;
     },
   }),
 );
 
-app.use(express.urlencoded({ extended: false, limit: '50mb' }));
+app.use(express.urlencoded({ 
+  extended: false, 
+  limit: config.get().requestSizeLimit 
+}));
 
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {
@@ -34,6 +52,7 @@ export function log(message: string, source = "express") {
   console.log(`${formattedTime} [${source}] ${message}`);
 }
 
+// Request logging middleware
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
@@ -49,7 +68,7 @@ app.use((req, res, next) => {
     const duration = Date.now() - start;
     if (path.startsWith("/api")) {
       let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-      if (capturedJsonResponse) {
+      if (capturedJsonResponse && config.get().logLevel === 'debug') {
         logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
       }
 
@@ -61,43 +80,53 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  // Register API routes
   await registerRoutes(httpServer, app);
 
-  app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
-    const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
+  // Test ML backend connection
+  log("Testing ML backend connection...", "server");
+  const mlConnected = await mlInferenceService.testConnection();
+  if (mlConnected) {
+    log("✅ ML backend connected successfully", "server");
+  } else {
+    log("⚠️  Warning: ML backend not available. Ensure Python FastAPI is running on " + 
+        config.get().mlBackendUrl, "server");
+  }
 
-    console.error("Internal Server Error:", err);
+  // Error logging middleware
+  app.use(errorLogger);
 
-    if (res.headersSent) {
-      return next(err);
-    }
+  // 404 handler for undefined routes
+  app.use(notFoundHandler);
 
-    return res.status(status).json({ message });
-  });
+  // Global error handler (must be last)
+  app.use(errorHandler);
 
-  // importantly only setup vite in development and after
-  // setting up all the other routes so the catch-all route
-  // doesn't interfere with the other routes
-  if (process.env.NODE_ENV === "production") {
+  // Setup Vite for development or serve static files for production
+  if (config.isProduction()) {
     serveStatic(app);
   } else {
     const { setupVite } = await import("./vite");
     await setupVite(httpServer, app);
   }
 
-  // ALWAYS serve the app on the port specified in the environment variable PORT
-  // Other ports are firewalled. Default to 5000 if not specified.
-  // this serves both the API and the client.
-  // It is the only port that is not firewalled.
-  const port = parseInt(process.env.PORT || "5000", 10);
+  // Start server
+  const { port, host } = config.get();
   httpServer.listen(
     {
       port,
-      host: "0.0.0.0",
+      host,
       reusePort: true,
     },
     () => {
+      log(`✨ Server started successfully`, "server");
+      log(`🌐 Frontend: http://localhost:${port}`, "server");
+      log(`🔌 API: http://localhost:${port}/api`, "server");
+      log(`📊 Health Check: http://localhost:${port}/api/health`, "server");
+      log(`🧠 ML Backend: ${config.get().mlBackendUrl}`, "server");
+    }
+  );
+})();
       log(`serving on port ${port}`);
     },
   );
