@@ -112,18 +112,14 @@ app.use((req, res, next) => {
 
   // Start server
   const { port, host } = config.get();
-  httpServer.listen(
-    {
-      port,
-      host,
-      reusePort: true,
-    },
-    () => {
-      log(`✨ Server started successfully`, "server");
-      log(`🌐 Frontend: http://localhost:${port}`, "server");
-      log(`🔌 API: http://localhost:${port}/api`, "server");
-      log(`📊 Health Check: http://localhost:${port}/api/health`, "server");
-      log(`🧠 ML Backend: ${config.get().mlBackendUrl}`, "server");
-    }
-  );
+  
+  // Use simple listen() call for Windows compatibility
+  // reusePort is not supported on Windows
+  httpServer.listen(port, host, () => {
+    log(`✨ Server started successfully`, "server");
+    log(`🌐 Frontend: http://localhost:${port}`, "server");
+    log(`🔌 API: http://localhost:${port}/api`, "server");
+    log(`📊 Health Check: http://localhost:${port}/api/health`, "server");
+    log(`🧠 ML Backend: ${config.get().mlBackendUrl}`, "server");
+  });
 })();
