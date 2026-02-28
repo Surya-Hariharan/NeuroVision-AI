@@ -57,9 +57,13 @@ class MLInferenceService:
             # Decode base64 to bytes
             image_bytes = base64.b64decode(image_base64)
             
+            # Create BytesIO object and ensure position is at start
+            image_buffer = io.BytesIO(image_bytes)
+            image_buffer.seek(0)  # Reset position to beginning
+            
             # Create multipart form data
             files = {
-                'file': ('image.jpg', io.BytesIO(image_bytes), 'image/jpeg')
+                'file': ('image.jpg', image_buffer, 'image/jpeg')
             }
             
             params = {

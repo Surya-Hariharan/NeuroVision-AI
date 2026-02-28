@@ -62,14 +62,14 @@ def after_request(response):
 @app.errorhandler(404)
 def not_found(error):
     """Handle 404 errors"""
-    return jsonify(ErrorResponse(message="Route not found").dict()), 404
+    return jsonify(ErrorResponse(message="Route not found").model_dump()), 404
 
 
 @app.errorhandler(500)
 def internal_error(error):
     """Handle 500 errors"""
     log(f"Internal error: {str(error)}", "error")
-    return jsonify(ErrorResponse(message="Internal server error").dict()), 500
+    return jsonify(ErrorResponse(message="Internal server error").model_dump()), 500
 
 
 @app.errorhandler(ValidationError)
@@ -80,7 +80,7 @@ def validation_error(error):
     return jsonify(ErrorResponse(
         message=f"Validation error: {first_error.get('msg', 'Invalid input')}",
         field='.'.join(str(x) for x in first_error.get('loc', []))
-    ).dict()), 400
+    ).model_dump()), 400
 
 
 # Routes
@@ -143,7 +143,7 @@ def predict():
         
         log(f"Prediction saved with ID: {prediction.id}, Total time: {total_time}ms", "api")
         
-        return jsonify(prediction.dict()), 200
+        return jsonify(prediction.model_dump()), 200
         
     except ValidationError as e:
         errors = e.errors()
@@ -152,7 +152,7 @@ def predict():
         return jsonify(ErrorResponse(
             message=f"Validation error: {first_error.get('msg', 'Invalid input')}",
             field='.'.join(str(x) for x in first_error.get('loc', []))
-        ).dict()), 400
+        ).model_dump()), 400
         
     except Exception as e:
         error_msg = str(e)
@@ -165,7 +165,7 @@ def predict():
         return jsonify(ErrorResponse(
             message=error_msg,
             hint=hint
-        ).dict()), 500
+        ).model_dump()), 500
 
 
 @app.route('/api/predictions', methods=['GET'])
@@ -174,10 +174,10 @@ def get_predictions():
     try:
         history = storage.get_predictions()
         log(f"Retrieved {len(history)} prediction records", "api")
-        return jsonify([p.dict() for p in history]), 200
+        return jsonify([p.model_dump() for p in history]), 200
     except Exception as e:
         log(f"Error fetching history: {str(e)}", "api")
-        return jsonify(ErrorResponse(message="Failed to fetch prediction history").dict()), 500
+        return jsonify(ErrorResponse(message="Failed to fetch prediction history").model_dump()), 500
 
 
 @app.route('/api/predictions/<int:prediction_id>', methods=['GET'])
@@ -186,12 +186,12 @@ def get_prediction(prediction_id: int):
     try:
         prediction = storage.get_prediction_by_id(prediction_id)
         if not prediction:
-            return jsonify(ErrorResponse(message="Prediction not found").dict()), 404
+            return jsonify(ErrorResponse(message="Prediction not found").model_dump()), 404
         
-        return jsonify(prediction.dict()), 200
+        return jsonify(prediction.model_dump()), 200
     except Exception as e:
         log(f"Error fetching prediction: {str(e)}", "api")
-        return jsonify(ErrorResponse(message="Failed to fetch prediction").dict()), 500
+        return jsonify(ErrorResponse(message="Failed to fetch prediction").model_dump()), 500
 
 
 @app.route('/api/predictions/<int:prediction_id>', methods=['DELETE'])
@@ -200,13 +200,13 @@ def delete_prediction(prediction_id: int):
     try:
         deleted = storage.delete_prediction(prediction_id)
         if not deleted:
-            return jsonify(ErrorResponse(message="Prediction not found").dict()), 404
+            return jsonify(ErrorResponse(message="Prediction not found").model_dump()), 404
         
         log(f"Deleted prediction ID: {prediction_id}", "api")
         return jsonify({'message': 'Prediction deleted successfully', 'id': prediction_id}), 200
     except Exception as e:
         log(f"Error deleting prediction: {str(e)}", "api")
-        return jsonify(ErrorResponse(message="Failed to delete prediction").dict()), 500
+        return jsonify(ErrorResponse(message="Failed to delete prediction").model_dump()), 500
 
 
 @app.route('/api/predictions', methods=['DELETE'])
@@ -218,7 +218,7 @@ def clear_predictions():
         return jsonify({'message': f'Cleared {count} predictions', 'count': count}), 200
     except Exception as e:
         log(f"Error clearing predictions: {str(e)}", "api")
-        return jsonify(ErrorResponse(message="Failed to clear predictions").dict()), 500
+        return jsonify(ErrorResponse(message="Failed to clear predictions").model_dump()), 500
 
 
 @app.route('/api/statistics', methods=['GET'])
@@ -226,10 +226,10 @@ def get_statistics():
     """Get prediction statistics"""
     try:
         stats = storage.get_statistics()
-        return jsonify(stats.dict()), 200
+        return jsonify(stats.model_dump()), 200
     except Exception as e:
         log(f"Error fetching statistics: {str(e)}", "api")
-        return jsonify(ErrorResponse(message="Failed to fetch statistics").dict()), 500
+        return jsonify(ErrorResponse(message="Failed to fetch statistics").model_dump()), 500
 
 
 def main():
