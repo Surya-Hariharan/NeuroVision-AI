@@ -119,7 +119,7 @@ export default function Home() {
           <img 
             src="https://images.unsplash.com/photo-1559757175-5700dde675bc?w=1920&h=1080&fit=crop&q=80&auto=format" 
             alt="Medical research background" 
-            className="w-full h-full object-cover opacity-10 dark:opacity-20"
+            className="w-full h-full object-cover opacity-10"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-background via-background/80 to-background/20" />
         </div>
