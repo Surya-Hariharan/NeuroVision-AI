@@ -19,7 +19,8 @@ import {
   CheckCircle2, 
   Activity, 
   BrainCircuit,
-  BarChart4
+  BarChart4,
+  Eye
 } from "lucide-react";
 
 export default function Diagnosis() {
