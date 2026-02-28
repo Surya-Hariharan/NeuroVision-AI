@@ -1,0 +1,185 @@
+Create a modern, responsive web application for NeuroVision AI - an AI-powered brain tumor detection system using MRI images.
+
+📱 Page Structure
+1. Landing Page (Home)
+Hero Section:
+
+Large, bold headline: "NeuroVision AI - Advanced Brain Tumor Detection"
+Subheadline: "AI-powered MRI analysis with explainable predictions and uncertainty quantification"
+Primary CTA button: "Try Diagnosis" (links to prediction page)
+Secondary button: "Learn More" (smooth scroll to about section)
+Background: Gradient (deep blue to purple) with subtle animated medical/brain icon overlays
+Features Section (Grid Layout):
+Display 3-4 feature cards with icons:
+
+🧠 Deep Learning Powered - ResNet34 architecture with 98.97% accuracy
+📊 Explainable AI - Grad-CAM++ visualizations show exactly what the model sees
+🎯 Uncertainty Quantification - MC Dropout provides confidence estimates
+⚡ Real-time Analysis - Instant predictions from uploaded MRI scans
+About Us Section:
+
+Title: "About NeuroVision AI"
+Description:
+"NeuroVision AI is a research-grade deep learning framework for brain tumor tissue detection from MRI scans. Our system uses state-of-the-art computer vision techniques to assist medical professionals in early tumor detection. The platform combines ResNet34 architecture with Grad-CAM++ explainability and Monte Carlo Dropout for uncertainty estimation, ensuring transparent and reliable predictions."
+
+Mission statement:
+"Our mission is to democratize access to AI-assisted medical imaging analysis, making advanced diagnostic tools accessible to healthcare providers worldwide."
+
+Team section (optional): 3-4 placeholder team member cards with roles
+Technology Stack Section:
+Display technology badges/cards:
+
+PyTorch 2.0+
+FastAPI
+ResNet34 Architecture
+Grad-CAM++ Visualization
+Monte Carlo Dropout
+Footer:
+
+Copyright notice
+Links: GitHub, Documentation, Contact
+Disclaimer: "This tool is for research purposes only and should not replace professional medical diagnosis."
+2. Prediction/Diagnosis Page
+Page Header:
+
+Title: "AI-Powered MRI Analysis"
+Breadcrumb: Home > Diagnosis
+Upload Section (Left Side or Top):
+
+Drag-and-drop zone with dotted border
+Text: "Drag & drop your MRI image here or click to browse"
+Accepted formats: PNG, JPG, JPEG
+File size limit: Max 10MB
+Preview thumbnail of uploaded image
+"Analyze Image" button (prominent, disabled until image uploaded)
+Optional checkbox: "Enable Uncertainty Quantification (MC Dropout)" - adds technical accuracy
+Results Dashboard (Right Side or Bottom):
+Display ONLY after prediction is complete:
+
+1. Prediction Result Card:
+
+Large badge showing result: "TUMOR DETECTED" (red/orange) or "NO TUMOR DETECTED" (green)
+Confidence score: Large percentage display (e.g., "94.5% Confident")
+Probability bar: Visual horizontal bar showing probability percentage
+Prediction class label clearly displayed
+2. Grad-CAM++ Visualization Card:
+
+Title: "AI Attention Map - What the Model Sees"
+Display the overlayed image from API (gradcam_overlay field)
+Heatmap legend: Color scale showing low→high attention (blue→red)
+Description: "Red/yellow regions indicate areas influencing the tumor prediction"
+Make image zoomable/expandable
+3. Uncertainty Analysis Card (if MC Dropout enabled):
+
+Entropy value with gauge chart
+Standard deviation
+Status indicator: "Confident Prediction" (green) or "High Uncertainty" (yellow)
+Explanation text: "Lower entropy indicates higher model confidence"
+4. Technical Metrics Card (Collapsible):
+
+Model: "ResNet34 Baseline"
+Inference time: X ms
+Input size: 224×224
+Architecture: Deep Convolutional Neural Network
+Action Buttons:
+
+"Download Report" (PDF with all results)
+"Analyze Another Image" (reset form)
+"Share Results" (optional)
+Loading State:
+
+Animated spinner during prediction
+Progress indicator
+Text: "Analyzing MRI scan... This may take a few seconds"
+🎨 Design Guidelines
+Color Palette:
+
+Primary: Medical blue (#2563EB)
+Secondary: Purple (#7C3AED)
+Success: Green (#10B981)
+Warning: Orange/Yellow (#F59E0B)
+Danger: Red (#EF4444)
+Background: Light gray (#F9FAFB) or dark mode (#1F2937)
+Text: Dark gray (#111827) or light (#F9FAFB for dark mode)
+Typography:
+
+Headings: Inter, Poppins, or Montserrat (bold, modern)
+Body: Inter or Roboto (readable, professional)
+Sizes: H1: 3-4rem, H2: 2rem, Body: 1rem, Small: 0.875rem
+Layout:
+
+Responsive: Mobile-first design
+Max width: 1280px for content
+Padding: Generous whitespace
+Cards: Rounded corners (8-12px), subtle shadows
+Animations: Smooth transitions (200-300ms), fade-ins on scroll
+Components:
+
+Modern card-based layout
+Smooth hover effects
+Loading spinners and skeleton screens
+Toast notifications for errors
+Responsive navbar (sticky with blur effect)
+🔌 API Integration
+Backend Base URL:
+
+(Replace with your deployed URL when ready)
+
+Endpoints:
+
+1. Health Check:
+
+2. Prediction with Visualization:
+
+3. Simple Prediction (fallback):
+
+Error Handling:
+
+Display user-friendly error messages
+Handle 400 (invalid file), 503 (model not loaded), 500 (server error)
+Show toast notifications for errors
+✨ Additional Features (Optional)
+Dark Mode Toggle - User preference with persistent storage
+Sample Images - Provide 2-3 demo MRI images for users to test
+Comparison View - Upload 2 images side-by-side
+History - Save last 5 predictions in local storage
+Export Report - Generate PDF with results and visualizations
+Accessibility - WCAG 2.1 AA compliant, keyboard navigation
+Animations - Fade-in on scroll, smooth transitions
+Mobile Optimization - Touch-friendly, responsive at all breakpoints
+🛠️ Technical Stack Recommendations
+For Replit/Lovable:
+
+Framework: React.js with TypeScript or Vanilla JavaScript
+Styling: Tailwind CSS (utility-first, fast development)
+Icons: Heroicons, Lucide, or Font Awesome
+Charts: Chart.js or Recharts (for gauges and bars)
+HTTP Client: Fetch API or Axios
+Notifications: React-Toastify or custom toast component
+File Upload: React-Dropzone or custom drag-drop
+Key Libraries:
+
+📝 Implementation Notes
+CORS: Backend already has CORS enabled for all origins
+File Validation: Check file type (image/*) and size (<10MB) on frontend
+Loading States: Show spinner during API calls
+Base64 Images: Display gradcam_overlay directly: <img src={data.gradcam_overlay} />
+Responsive: Test on mobile (320px), tablet (768px), desktop (1024px+)
+Accessibility: Alt text for images, ARIA labels, keyboard navigation
+Error Boundaries: Graceful error handling with fallback UI
+🎯 Priority Order
+Phase 1 (MVP):
+
+Landing page with hero + about section
+Prediction page with upload
+Basic results display (prediction + confidence)
+Grad-CAM visualization
+Phase 2 (Enhanced):
+5. Uncertainty quantification UI
+6. Improved styling and animations
+7. Mobile responsiveness
+
+Phase 3 (Polish):
+8. Dark mode
+9. Sample images
+10. Export PDF report
