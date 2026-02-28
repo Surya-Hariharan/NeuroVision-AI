@@ -93,19 +93,20 @@ export function errorHandler(
 
   // Handle operational errors
   if (err instanceof AppError) {
-    return res.status(err.statusCode).json({
+    res.status(err.statusCode).json({
       status: 'error',
       statusCode: err.statusCode,
       message: err.message,
       ...(err instanceof ValidationError && err.field && { field: err.field }),
       ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
     });
+    return;
   }
 
   // Handle unexpected errors
   console.error('💥 UNEXPECTED ERROR:', err);
   
-  return res.status(500).json({
+  res.status(500).json({
     status: 'error',
     statusCode: 500,
     message: process.env.NODE_ENV === 'production' 

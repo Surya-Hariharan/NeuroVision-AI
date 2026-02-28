@@ -49,11 +49,11 @@ export class MLInferenceService {
 
     // Request interceptor for logging
     this.client.interceptors.request.use(
-      (config) => {
+      (config: any) => {
         console.log(`[ML Service] ${config.method?.toUpperCase()} ${config.url}`);
         return config;
       },
-      (error) => {
+      (error: any) => {
         console.error('[ML Service] Request error:', error);
         return Promise.reject(error);
       }
@@ -61,7 +61,7 @@ export class MLInferenceService {
 
     // Response interceptor for error handling
     this.client.interceptors.response.use(
-      (response) => {
+      (response: any) => {
         console.log(`[ML Service] Response ${response.status} from ${response.config.url}`);
         return response;
       },
