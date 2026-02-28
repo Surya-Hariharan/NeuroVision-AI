@@ -36,8 +36,14 @@ export default function Diagnosis() {
       const selectedFile = acceptedFiles[0];
       setFile(selectedFile);
       
-      const objectUrl = URL.createObjectURL(selectedFile);
-      setPreview(objectUrl);
+      // Only create preview for image files, not for .npy files
+      if (selectedFile.type.startsWith('image/')) {
+        const objectUrl = URL.createObjectURL(selectedFile);
+        setPreview(objectUrl);
+      } else {
+        // For .npy files, set a placeholder or null
+        setPreview(null);
+      }
       setPredictionResult(null); // Reset previous results
     }
   }, []);
@@ -47,6 +53,7 @@ export default function Diagnosis() {
     accept: {
       'image/jpeg': ['.jpg', '.jpeg'],
       'image/png': ['.png'],
+      'application/octet-stream': ['.npy'],
     },
     maxFiles: 1,
     multiple: false
@@ -118,7 +125,7 @@ export default function Diagnosis() {
                   Upload Scan
                 </CardTitle>
                 <CardDescription>
-                  Supports JPG and PNG up to 10MB.
+                  Supports JPG, PNG, and NPY up to 10MB.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -138,14 +145,22 @@ export default function Diagnosis() {
                 ) : (
                   <div className="space-y-4">
                     <div className="relative rounded-xl overflow-hidden border border-border group">
-                      <img 
-                        src={preview!} 
-                        alt="Scan preview" 
-                        className="w-full h-48 object-cover object-center"
-                      />
+                      {preview ? (
+                        <img 
+                          src={preview} 
+                          alt="Scan preview" 
+                          className="w-full h-48 object-cover object-center"
+                        />
+                      ) : (
+                        <div className="w-full h-48 bg-muted/30 flex flex-col items-center justify-center">
+                          <FileImage className="w-12 h-12 text-muted-foreground/50 mb-2" />
+                          <p className="text-sm text-muted-foreground">NPY File Loaded</p>
+                          <p className="text-xs text-muted-foreground/70">{file.name}</p>
+                        </div>
+                      )}
                       <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                         <Button variant="destructive" size="sm" onClick={clearFile} className="gap-2">
-                          <X className="w-4 h-4" /> Remove Image
+                          <X className="w-4 h-4" /> Remove File
                         </Button>
                       </div>
                     </div>

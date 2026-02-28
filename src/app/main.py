@@ -343,17 +343,51 @@ async def predict_with_visualization(
         )
     
     # Validate file type
-    if not file.content_type.startswith('image/'):
+    is_npy = file.filename.endswith('.npy')
+    if not is_npy and not file.content_type.startswith('image/'):
         raise HTTPException(
             status_code=400,
-            detail="File must be an image (PNG, JPG, JPEG)"
+            detail="File must be an image (PNG, JPG, JPEG) or numpy array (.npy)"
         )
     
     try:
-        # Read image
+        # Read file
         contents = await file.read()
-        image = Image.open(io.BytesIO(contents)).convert('RGB')
-        original_image = np.array(image)
+        
+        if is_npy:
+            # Load .npy file directly
+            npy_array = np.load(io.BytesIO(contents))
+            
+            # Handle different shapes: (C, H, W) or (H, W, C)
+            if len(npy_array.shape) == 3:
+                if npy_array.shape[0] == 3 or npy_array.shape[0] == 1:  # (C, H, W)
+                    npy_array = np.transpose(npy_array, (1, 2, 0))  # Convert to (H, W, C)
+                
+                # Normalize for visualization (original_image)
+                npy_min, npy_max = npy_array.min(), npy_array.max()
+                if npy_max > npy_min:
+                    original_image = ((npy_array - npy_min) / (npy_max - npy_min) * 255).astype(np.uint8)
+                else:
+                    original_image = np.zeros_like(npy_array, dtype=np.uint8)
+                
+                # If single channel, convert to RGB
+                if original_image.shape[-1] == 1:
+                    original_image = np.repeat(original_image, 3, axis=-1)
+                elif original_image.shape[-1] == 3:
+                    # Take first channel for grayscale brain scan
+                    original_image = np.repeat(original_image[:, :, 0:1], 3, axis=-1)
+            else:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Invalid .npy shape: {npy_array.shape}. Expected (C, H, W) or (H, W, C)"
+                )
+            
+            # Use the original npy_array for prediction (it's already preprocessed)
+            image = npy_array
+        else:
+            # Load image file
+            image = Image.open(io.BytesIO(contents)).convert('RGB')
+            original_image = np.array(image)
         
         # Make prediction
         label, confidence = inference_model.get_prediction_with_confidence(image)

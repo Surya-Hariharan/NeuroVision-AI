@@ -24,8 +24,12 @@ from ml_service import ml_service
 # Initialize Flask app
 app = Flask(__name__)
 
-# Configure CORS
-CORS(app, origins=config.CORS_ORIGINS, supports_credentials=True)
+# Configure CORS with explicit settings
+CORS(app, 
+     resources={r"/api/*": {"origins": "*"}},
+     allow_headers=["Content-Type", "Authorization"],
+     methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+     supports_credentials=True)
 
 # Configure request limits
 app.config['MAX_CONTENT_LENGTH'] = config.MAX_CONTENT_LENGTH

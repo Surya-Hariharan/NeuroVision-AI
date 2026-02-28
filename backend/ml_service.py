@@ -63,13 +63,13 @@ class MLInferenceService:
             }
             
             params = {
-                'enable_uncertainty': 'true' if enable_uncertainty else 'false'
+                'use_mc_dropout': enable_uncertainty
             }
             
-            print(f"[ML Service] POST /predict (uncertainty={enable_uncertainty})")
+            print(f"[ML Service] POST /predict/visualize (use_mc_dropout={enable_uncertainty})")
             
             response = self.session.post(
-                f"{self.base_url}/predict/visualization",
+                f"{self.base_url}/predict/visualize",
                 files=files,
                 params=params,
                 timeout=self.timeout
