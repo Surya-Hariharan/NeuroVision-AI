@@ -1,6 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, type PredictInput } from "@shared/routes";
 import { useToast } from "@/hooks/use-toast";
+import { config } from "@/lib/config";
+
+// Helper to build full API URL
+const buildApiUrl = (path: string) => `${config.apiBaseUrl}${path}`;
 
 // Helper to log and parse safely
 function parseWithLogging<T>(schema: any, data: unknown, label: string): T {
@@ -19,7 +23,7 @@ export function usePredict() {
   return useMutation({
     mutationFn: async (data: PredictInput) => {
       const validated = api.predict.input.parse(data);
-      const res = await fetch(api.predict.path, {
+      const res = await fetch(buildApiUrl(api.predict.path), {
         method: api.predict.method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(validated),
@@ -70,7 +74,7 @@ export function useHistory() {
   return useQuery({
     queryKey: [api.history.path],
     queryFn: async () => {
-      const res = await fetch(api.history.path);
+      const res = await fetch(buildApiUrl(api.history.path));
       if (!res.ok) throw new Error("Failed to fetch history");
       const data = await res.json();
       return parseWithLogging(

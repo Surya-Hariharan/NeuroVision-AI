@@ -121,8 +121,8 @@ export class DatabaseStorage implements IStorage {
       totalPredictions,
       tumorDetected,
       noTumorDetected,
-      averageConfidence,
-      averageInferenceTime,
+      averageConfidence: avgConfidence,
+      averageInferenceTime: avgInferenceTime,
       recentPredictions,
     };
   }

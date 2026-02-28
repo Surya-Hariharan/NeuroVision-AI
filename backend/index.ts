@@ -1,6 +1,5 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
-import { serveStatic } from "./static";
 import { createServer } from "http";
 import { config } from "./config";
 import { 
@@ -10,6 +9,7 @@ import {
   timeoutHandler 
 } from "./middleware/error.middleware";
 import { mlInferenceService } from "./services/ml-inference.service";
+import cors from "cors";
 
 const app = express();
 const httpServer = createServer(app);
@@ -22,6 +22,12 @@ declare module "http" {
 
 // Print configuration on startup
 config.printConfig();
+
+// CORS middleware - allow frontend to connect
+app.use(cors({
+  origin: config.get().frontendUrl || 'http://localhost:5173',
+  credentials: true
+}));
 
 // Request timeout middleware (30 seconds for most routes)
 app.use(timeoutHandler(30000));
@@ -102,24 +108,15 @@ app.use((req, res, next) => {
   // Global error handler (must be last)
   app.use(errorHandler);
 
-  // Setup Vite for development or serve static files for production
-  if (config.isProduction()) {
-    serveStatic(app);
-  } else {
-    const { setupVite } = await import("./vite");
-    await setupVite(httpServer, app);
-  }
-
   // Start server
   const { port, host } = config.get();
   
   // Use simple listen() call for Windows compatibility
   // reusePort is not supported on Windows
   httpServer.listen(port, host, () => {
-    log(`✨ Server started successfully`, "server");
-    log(`🌐 Frontend: http://localhost:${port}`, "server");
-    log(`🔌 API: http://localhost:${port}/api`, "server");
-    log(`📊 Health Check: http://localhost:${port}/api/health`, "server");
+    log(`✨ Backend API started successfully`, "server");
+    log(`🔌 API: http://${host}:${port}/api`, "server");
+    log(`📊 Health Check: http://${host}:${port}/api/health`, "server");
     log(`🧠 ML Backend: ${config.get().mlBackendUrl}`, "server");
   });
 })();

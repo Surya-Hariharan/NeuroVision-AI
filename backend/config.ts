@@ -10,6 +10,9 @@ export interface Config {
   host: string;
   nodeEnv: 'development' | 'production' | 'test';
   
+  // Frontend Configuration
+  frontendUrl: string;
+  
   // ML Backend Configuration  
   mlBackendUrl: string;
   mlBackendTimeout: number;
@@ -41,6 +44,9 @@ class ConfigService {
       port: parseInt(process.env.PORT || '5000', 10),
       host: process.env.HOST || '0.0.0.0',
       nodeEnv: (process.env.NODE_ENV || 'development') as Config['nodeEnv'],
+      
+      // Frontend
+      frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
       
       // ML Backend
       mlBackendUrl: process.env.ML_BACKEND_URL || 'http://localhost:8000',

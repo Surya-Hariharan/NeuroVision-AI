@@ -19,6 +19,10 @@ export class MemoryStorage implements IStorage {
     const newPrediction: Prediction = {
       ...prediction,
       id: this.nextId++,
+      gradcamOverlayBase64: prediction.gradcamOverlayBase64 ?? null,
+      entropy: prediction.entropy ?? null,
+      standardDeviation: prediction.standardDeviation ?? null,
+      inferenceTimeMs: prediction.inferenceTimeMs ?? null,
       createdAt: new Date(),
     };
     
@@ -31,7 +35,7 @@ export class MemoryStorage implements IStorage {
    */
   async getPredictions(limit?: number): Promise<Prediction[]> {
     const allPredictions = Array.from(this.predictions.values())
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+      .sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
     
     if (limit) {
       return allPredictions.slice(0, limit);
@@ -69,8 +73,8 @@ export class MemoryStorage implements IStorage {
   async getStatistics(): Promise<PredictionStatistics> {
     const allPredictions = await this.getPredictions();
     
-    const tumorDetected = allPredictions.filter(p => p.prediction === "tumor").length;
-    const noTumorDetected = allPredictions.filter(p => p.prediction === "no_tumor").length;
+    const tumorDetected = allPredictions.filter(p => p.result.toLowerCase().includes("glioma") || p.result.toLowerCase().includes("meningioma") || p.result.toLowerCase().includes("pituitary")).length;
+    const noTumorDetected = allPredictions.filter(p => p.result.toLowerCase().includes("normal")).length;
     
     const totalConfidence = allPredictions.reduce((sum, p) => sum + p.confidence, 0);
     const averageConfidence = allPredictions.length > 0 

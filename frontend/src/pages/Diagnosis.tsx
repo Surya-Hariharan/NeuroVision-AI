@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { usePredict } from "@/hooks/use-predictions";
-import { type PredictionResponse } from "@shared/routes";
+import { type Prediction } from "@shared/schema";
 import { 
   UploadCloud, 
   FileImage, 
@@ -27,7 +27,7 @@ export default function Diagnosis() {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [enableUncertainty, setEnableUncertainty] = useState(true);
-  const [predictionResult, setPredictionResult] = useState<PredictionResponse | null>(null);
+  const [predictionResult, setPredictionResult] = useState<Prediction | null>(null);
   
   const predictMutation = usePredict();
 
@@ -82,7 +82,7 @@ export default function Diagnosis() {
         filename: file.name,
         imageBase64: base64String,
         enableUncertainty
-      });
+      }) as Prediction;
       setPredictionResult(result);
     } catch (error) {
       // Error is handled by toast in the hook
