@@ -96,16 +96,16 @@ NeuroVision AI addresses critical challenges in medical AI through:
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
 │                  Jupyter Notebooks (Development)                    │
-│  • 01_data_exploration.ipynb    • 02_model_training.ipynb          │
-│  • 03_inference_uncertainty.ipynb • 04_uncertainty_quantification  │
+│  • 01_data_exploration.ipynb    • 02_model_training.ipynb           │
+│  • 03_inference_uncertainty.ipynb • 04_uncertainty_quantification   │
 └──────────────────────┬──────────────────────────────────────────────┘
                        │ Interactive Research & Experimentation
                        ↓
 ┌─────────────────────────────────────────────────────────────────────┐
 │                   FastAPI REST API (Port 8000)                      │
-│  • /predict - Model inference  • /health - Status check            │
-│  • /predict/visualization - GradCAM generation                     │
-│  • OpenAPI/Swagger documentation at /docs                          │
+│  • /predict - Model inference  • /health - Status check             │
+│  • /predict/visualization - GradCAM generation                      │
+│  • OpenAPI/Swagger documentation at /docs                           │
 └──────────────────────┬──────────────────────────────────────────────┘
                        │ RESTful HTTP/JSON Communication
         ┌──────────────┴──────────────┬──────────────────┐
@@ -117,37 +117,37 @@ NeuroVision AI addresses critical challenges in medical AI through:
 │  • Inference     │          │ • MC Dropout     │  │  • Heatmaps  │
 │  • Batch process │          │ • Bayesian NN    │  │  • Overlay   │
 └────────┬─────────┘          └────────┬─────────┘  └──────┬───────┘
-         │                             │                    │
-         ↓                             ↓                    ↓
+         │                             │                   │
+         ↓                             ↓                   ↓
 ┌─────────────────────────────────────────────────────────────────────┐
 │                   PyTorch Deep Learning Engine                      │
-│  ┌──────────────────┐  ┌──────────────────┐  ┌─────────────────┐  │
-│  │  BaselineResNet34│  │  TumorNet34Bayes │  │  Data Loaders   │  │
-│  │  • 21M params    │  │  • Variational   │  │  • Batch iter.  │  │
-│  │  • Dropout 0.5   │  │  • KL divergence │  │  • GPU pinning  │  │
-│  └──────────────────┘  └──────────────────┘  └─────────────────┘  │
+│  ┌──────────────────┐  ┌──────────────────┐  ┌─────────────────┐    │
+│  │  BaselineResNet34│  │  TumorNet34Bayes │  │  Data Loaders   │    │
+│  │  • 21M params    │  │  • Variational   │  │  • Batch iter.  │    │
+│  │  • Dropout 0.5   │  │  • KL divergence │  │  • GPU pinning  │    │
+│  └──────────────────┘  └──────────────────┘  └─────────────────┘    │
 │         │                       │                      │            │
 │         └───────────────────────┴──────────────────────┘            │
-│                               ↓                                     │
-│                      ┌──────────────────┐                           │
-│                      │   CUDA/cuDNN     │                           │
-│                      │   GPU Accel.     │                           │
-│                      └──────────────────┘                           │
+│                                 ↓                                   │
+│                        ┌──────────────────┐                         │
+│                        │   CUDA/cuDNN     │                         │
+│                        │   GPU Accel.     │                         │
+│                        └──────────────────┘                         │
 └─────────────────────────────────────────────────────────────────────┘
-                               │
-                               ↓
+                                 │
+                                 ↓
 ┌─────────────────────────────────────────────────────────────────────┐
 │                   Data & Model Storage Layer                        │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │  data/processed_zscore_v1/                                  │   │
-│  │  • X_train.npy (446 samples) • X_val.npy (458 samples)      │   │
-│  │  • y_train.npy • y_val.npy • metadata.csv                   │   │
-│  └─────────────────────────────────────────────────────────────┘   │
-│  ┌─────────────────────────────────────────────────────────────┐   │
-│  │  results/checkpoints/                                       │   │
-│  │  • best_model.pth • training_history.json                   │   │
-│  │  • model_state_dict • optimizer_state_dict                  │   │
-│  └─────────────────────────────────────────────────────────────┘   │
+│  ┌─────────────────────────────────────────────────────────────┐    │
+│  │  data/processed_zscore_v1/                                  │    │
+│  │  • X_train.npy (446 samples) • X_val.npy (458 samples)      │    │
+│  │  • y_train.npy • y_val.npy • metadata.csv                   │    │
+│  └─────────────────────────────────────────────────────────────┘    │
+│  ┌─────────────────────────────────────────────────────────────┐    │
+│  │  results/checkpoints/                                       │    │
+│  │  • best_model.pth • training_history.json                   │    │
+│  │  • model_state_dict • optimizer_state_dict                  │    │
+│  └─────────────────────────────────────────────────────────────┘    │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
