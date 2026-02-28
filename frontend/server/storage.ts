@@ -128,4 +128,10 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
-export const storage = new DatabaseStorage();
+// Import memory storage for fallback
+import { memoryStorage } from "./storage-memory";
+
+// Use memory storage if DATABASE_URL is not set (development mode)
+export const storage: IStorage = process.env.DATABASE_URL 
+  ? new DatabaseStorage() 
+  : memoryStorage;

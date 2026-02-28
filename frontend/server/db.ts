@@ -4,11 +4,17 @@ import * as schema from "@shared/schema";
 
 const { Pool } = pg;
 
-if (!process.env.DATABASE_URL) {
-  throw new Error(
-    "DATABASE_URL must be set. Did you forget to provision a database?",
-  );
+// Use PostgreSQL if DATABASE_URL is set, otherwise skip database initialization
+const DATABASE_URL = process.env.DATABASE_URL;
+
+if (!DATABASE_URL) {
+  console.warn("⚠️  DATABASE_URL not set. Using in-memory storage (data will not persist).");
+  console.warn("⚠️  For production, set DATABASE_URL environment variable.");
 }
 
-export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-export const db = drizzle(pool, { schema });
+// Only create pool if DATABASE_URL is provided
+export const pool = DATABASE_URL 
+  ? new Pool({ connectionString: DATABASE_URL })
+  : null as any; // TypeScript hack - won't be used when DATABASE_URL is not set
+
+export const db = pool ? drizzle(pool, { schema }) : null as any;
