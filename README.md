@@ -6,11 +6,13 @@ A full-stack AI application for brain tumor classification using deep learning w
 
 ```
 NeuroVision AI/
-├── backend/          # Express.js API server
-│   ├── shared/       # Shared types and schemas
-│   ├── services/     # ML inference service
-│   ├── middleware/   # Error handling middleware
-│   └── index.ts      # Backend entry point
+├── backend/          # Flask API server (Python)
+│   ├── app.py        # Main Flask application
+│   ├── config.py     # Configuration management
+│   ├── models.py     # Pydantic models
+│   ├── storage.py    # In-memory storage
+│   ├── ml_service.py # ML backend communication
+│   └── requirements.txt
 ├── frontend/         # React + Vite frontend
 │   ├── src/
 │   │   ├── components/
@@ -43,14 +45,7 @@ NeuroVision AI/
    pip install -r requirements.txt
    ```
 
-2. **Install Backend Dependencies**
-   ```bash
-   cd backend
-   npm install
-   cd ..
-   ```
-
-3. **Install Frontend Dependencies**
+2. **Install Frontend Dependencies**
    ```bash
    cd frontend
    npm install
@@ -88,10 +83,10 @@ start-dev.bat
    ```
    Runs on: http://localhost:5000
 
-3. **Start Frontend**
+3. **Start Flask Backend**
    ```powershell
-   cd frontend
-   npm run dev
+   cd backend
+   python app.py
    ```
    Runs on: http://localhost:5173
 
@@ -118,11 +113,10 @@ start-dev.bat
 - **Form Handling:** React Hook Form + Zod
 
 ### Backend
-- **API Server:** Express.js 5
-- **Language:** TypeScript
-- **Database:** PostgreSQL (with in-memory fallback)
-- **ORM:** Drizzle
-- **Validation:** Zod
+- **API Server:** Flask (Python)
+- **Language:** Python 3.9+
+- **Data Validation:** Pydantic
+- **Storage:** In-memory (development)
 
 ### ML Backend
 - **Framework:** FastAPI
@@ -149,9 +143,7 @@ start-dev.bat
 ```bash
 cd backend
 npm run dev      # Start dev server
-npm run check    # Type check
-npm run build    # Build for production
-```
+python app.py    # Start dev server
 
 ### Frontend Development
 ```bash
@@ -174,14 +166,13 @@ python -m src.training.train --config configs/baseline.yaml
 
 ### Backend (.env)
 ```env
+PORT=5000 in backend/)
+```env
 PORT=5000
 HOST=0.0.0.0
-NODE_ENV=development
+FLASK_ENV=development
 ML_BACKEND_URL=http://localhost:8000
 FRONTEND_URL=http://localhost:5173
-DATABASE_URL=postgresql://user:pass@localhost:5432/neurovision
-```
-
 ### Frontend (.env)
 ```env
 VITE_API_BASE_URL=http://localhost:5000
@@ -205,8 +196,8 @@ docker-compose up -d
 2. Build backend: `cd backend && npm run build`
 3. Start services with production environment variables
 
-## 📄 License
-
+## Configure production environment variables
+3. Start services with production setting
 MIT License - see LICENSE file for details
 
 ## 🤝 Contributing

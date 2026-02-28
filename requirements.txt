@@ -29,6 +29,11 @@ fastapi>=0.104.0
 uvicorn[standard]>=0.24.0
 python-multipart>=0.0.6
 
+# Flask Backend API
+flask==3.0.0
+flask-cors==4.0.0
+python-dotenv==1.0.0
+
 # Development & Testing
 pytest>=7.4.0
 jupyter>=1.0.0
