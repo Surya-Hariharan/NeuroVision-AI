@@ -2,7 +2,6 @@
 # NeuroVision AI - Production Dependencies (Minimal)
 # ============================================================================
 # Lightweight requirements for inference/deployment only
-# Use this for Docker builds to reduce image size
 
 # Deep Learning Framework (Inference)
 torch>=2.0.0
@@ -10,6 +9,7 @@ torchvision>=0.15.0
 
 # Scientific Computing
 numpy>=1.24.0
+nibabel>=5.0
 
 # Image Processing (Inference)
 opencv-python-headless>=4.8.0  # Headless version for production

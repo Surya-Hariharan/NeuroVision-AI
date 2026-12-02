@@ -705,66 +705,9 @@ VITE_APP_VERSION=1.0.0
 VITE_ENABLE_ANALYTICS=true
 ```
 
-### Docker Deployment
+### Serve the frontend build
 
-**Dockerfile:**
-
-```dockerfile
-# Build stage
-FROM node:18-alpine as build
-
-WORKDIR /app
-
-COPY package*.json ./
-RUN npm ci
-
-COPY . .
-RUN npm run build
-
-# Production stage
-FROM nginx:alpine
-
-COPY --from=build /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-
-EXPOSE 80
-
-CMD ["nginx", "-g", "daemon off;"]
-```
-
-**nginx.conf:**
-
-```nginx
-server {
-  listen 80;
-  server_name localhost;
-  root /usr/share/nginx/html;
-  index index.html;
-
-  location / {
-    try_files $uri $uri/ /index.html;
-  }
-
-  location /api {
-    proxy_pass http://backend:5000;
-    proxy_http_version 1.1;
-    proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection 'upgrade';
-    proxy_set_header Host $host;
-    proxy_cache_bypass $http_upgrade;
-  }
-}
-```
-
-**Build and Run:**
-
-```bash
-# Build image
-docker build -t neurovision-frontend .
-
-# Run container
-docker run -p 80:80 neurovision-frontend
-```
+Serve `dist/` with a static host that falls back to `index.html` for app routes. Set `VITE_FLAIR_API_BASE_URL` to the FastAPI base URL before building. The default development URL is `http://localhost:8000`.
 
 ### Static Hosting (Vercel, Netlify, etc.)
 

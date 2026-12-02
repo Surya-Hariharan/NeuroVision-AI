@@ -89,7 +89,6 @@ NeuroVision AI is a production-grade brain tumor classification system built wit
 - **API Documentation:** Auto-generated Swagger/OpenAPI
 
 ### Infrastructure
-- **Containerization:** Docker & Docker Compose
 - **Model Format:** PyTorch (.pt, .pth)
 - **Data Format:** NumPy arrays (.npy)
 - **Configuration:** YAML files
@@ -309,33 +308,8 @@ Output: Probability [0, 1]
 ## Deployment Architecture
 
 ### Development Environment
-```
-localhost:5173  → Frontend (Vite Dev Server)
-localhost:5000  → Flask Backend
-localhost:8000  → ML Backend (FastAPI/Uvicorn)
-```
 
-### Production Deployment (Docker Compose)
-```yaml
-services:
-  frontend:
-    build: ./frontend
-    ports: 80:80
-    
-  backend:
-    build: ./backend
-    ports: 5000:5000
-    environment:
-      - ML_BACKEND_URL=http://ml-backend:8000
-    
-  ml-backend:
-    build: .
-    ports: 8000:8000
-    environment:
-      - MODEL_PATH=/app/models/model_v1.pt
-    volumes:
-      - ./models:/app/models
-```
+The FLAIR web app calls FastAPI directly. Vite runs the frontend on port 5173, and Uvicorn runs the API on port 8000. Start Flask on port 5000 when using the earlier image-based endpoints. Follow the [native startup guide](../README.md#train-and-run-the-flair-app).
 
 ### Scaling Considerations
 - **Horizontal Scaling:** Multiple ML backend instances with load balancer

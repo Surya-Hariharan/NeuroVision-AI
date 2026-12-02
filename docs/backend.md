@@ -709,55 +709,9 @@ print(response.json())
 
 ## Deployment
 
-### Docker Deployment
+### FLAIR inference
 
-#### Build Images
-
-```bash
-# Build ML Backend
-docker build -t neurovision-ml-backend .
-
-# Build Flask Backend
-docker build -t neurovision-flask-backend ./backend
-```
-
-#### Run with Docker Compose
-
-```yaml
-version: '3.8'
-
-services:
-  ml-backend:
-    image: neurovision-ml-backend
-    ports:
-      - "8000:8000"
-    environment:
-      - MODEL_PATH=/app/models/model_v1.pt
-      - DEVICE=cuda
-    volumes:
-      - ./models:/app/models
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-  
-  flask-backend:
-    image: neurovision-flask-backend
-    ports:
-      - "5000:5000"
-    environment:
-      - ML_BACKEND_URL=http://ml-backend:8000
-      - FLASK_ENV=production
-    depends_on:
-      - ml-backend
-```
-
-```bash
-docker-compose up -d
-```
+Start FastAPI with `python -m uvicorn src.app.main:app --host 127.0.0.1 --port 8000` from the repository root. Set `FLAIR_MODEL_PATH` to select a compatible checkpoint. Consult the [startup and troubleshooting guide](../README.md#train-and-run-the-flair-app) for the active volume endpoint.
 
 ### Production Deployment
 
