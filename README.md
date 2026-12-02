@@ -1,93 +1,20 @@
-# 🧠 NeuroVision AI  
-**Clinical-Grade Brain Tumor Classification with Bayesian Uncertainty Quantification**  
-*Deep Learning Platform for Medical Image Analysis with Explainable AI & Uncertainty Estimation*
+# NeuroVision AI
 
-![Python](https://img.shields.io/badge/Python-3.8+-blue)
-![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-red)
-![Docker](https://img.shields.io/badge/Docker-Supported-2496ED)
-![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
-![Status](https://img.shields.io/badge/Status-Research%20Ready-success)
-![Deep Learning](https://img.shields.io/badge/Deep%20Learning-ResNet34-orange)
-![Medical AI](https://img.shields.io/badge/Medical%20AI-Brain%20Tumor-purple)
+NeuroVision AI is a research prototype for flagging axial FLAIR slices with glioma mask coverage. It includes a ResNet34 baseline, experimental uncertainty methods, and a web demo for inspecting scores and Grad-CAM++ overlays.
 
----
+**Current status.** The checkout has no trained checkpoint or reproducible held-out model result. Use the web demo with de-identified research samples. Its current PNG/JPEG upload path is separate from the intended three-slice FLAIR input used for training.
 
-## 📜 Mission Statement
+## BraTS 2021 dataset and orientation
 
-**NeuroVision AI** is a state-of-the-art deep learning platform that revolutionizes brain tumor detection through advanced uncertainty quantification and explainable AI. By leveraging Bayesian Neural Networks, Monte Carlo Dropout, and GradCAM++ visualization, our system provides clinicians with not just predictions, but confidence levels and visual explanations for each diagnosis. Built on validated medical imaging datasets (BraTS2021) and proven deep learning architectures (ResNet34), NeuroVision AI bridges the gap between AI research and clinical deployment, ensuring safe and transparent AI-assisted medical decision-making.
+The local dataset has 1,251 cases. Each contains a 3D FLAIR, T1, contrast-enhanced T1, and T2 scan, plus a co-registered glioma segmentation mask. The previous project split assigned 875 cases to training and 188 each to validation and test, with zero patient ID overlap. The manifest is available in Git history at `2bf995f:data/splits.json`. [BraTS 2021 challenge](https://www.med.upenn.edu/cbica/brats2021/)
 
----
+All 6,255 local NIfTI headers have a 240 × 240 × 155 grid and 1 mm isotropic spacing. The effective voxel-to-world affine was identical across files. Its linear part is `diag(-1, -1, +1)` with translation `(0, 239, 0)` in RAS world coordinates. The stored voxel axes increase toward left, posterior, and superior. Of these headers, 3,324 use qform alone and 2,931 store both qform and sform. The two transforms agree wherever both are present.
 
-## 💡 Platform Overview
+In NiiVue, open a FLAIR file and optionally add its matching segmentation as an overlay. Use the multiplanar layout to see axial (top-down), coronal (front-facing), and sagittal (side) slices from the same volume. The slice model uses the stored axial axis and takes three neighboring FLAIR slices. A sagittal or coronal screenshot lacks the model’s expected axial slices. [NiiVue layouts and slice types](https://niivue.com/docs/layouts/)
 
-NeuroVision AI addresses critical challenges in medical AI through:
+BraTS inputs have already been registered, resampled, and skull-stripped. Incoming scans need a separate validation of modality, orientation, spacing, alignment, and preprocessing before model evaluation. A PNG or JPEG upload lacks the affine and adjacent-slice context.
 
-- **🎯 High-Accuracy Classification**: ResNet34 achieving >90% accuracy on brain tumor detection
-- **🔮 Uncertainty Quantification**: Bayesian Neural Networks & Monte Carlo Dropout for confidence estimation
-- **🔍 Explainable AI**: GradCAM++ heatmaps showing model attention regions
-- **🏥 Clinical Safety**: Epistemic & aleatoric uncertainty decomposition for reliable predictions
-- **📊 Comprehensive Metrics**: Precision, recall, F1-score, AUC-ROC, and patient-level evaluation
-
-**Key Differentiators:**  
-- Dual uncertainty estimation approaches (MC Dropout + Bayesian inference)
-- Visual explanations for every prediction using GradCAM++
-- Patient-level aggregation for clinical decision support
-- Production-ready Docker deployment with GPU support
-- Comprehensive logging and experiment tracking
-- HIPAA-compliant data handling architecture
-
----
-
-## ⚙️ Core Features
-
-### 🧠 **Advanced Deep Learning Models**
-- **Baseline ResNet34**: Standard convolutional neural network with dropout regularization
-- **Bayesian ResNet34 (TumorNet34Bayes)**: Variational inference with weight uncertainty
-- **Transfer Learning**: Pre-trained ImageNet weights with medical image fine-tuning
-- **Custom Architectures**: Modifications for 3-channel MRI input (240×240 resolution)
-- **Dropout Regularization**: Configurable dropout rates (0.3-0.5) for overfitting prevention
-
-### 🔮 **Uncertainty Quantification**
-- **Monte Carlo Dropout**: 30-sample stochastic inference for epistemic uncertainty
-- **Bayesian Neural Networks**: Variational inference quantifying weight uncertainty
-- **Epistemic Uncertainty**: Model uncertainty from limited training data
-- **Aleatoric Uncertainty**: Data-inherent noise and ambiguity
-- **Confidence Intervals**: Statistical confidence measures for every prediction
-- **Uncertainty Decomposition**: Separate epistemic and aleatoric components
-
-### 🔍 **Explainable AI (XAI)**
-- **GradCAM++**: Enhanced gradient-weighted class activation mapping
-- **Visual Heatmaps**: Highlighting tumor regions driving model decisions
-- **Layer-wise Attention**: Targeting `layer4.2.conv2` for optimal visualization
-- **Overlay Visualization**: Superimposed heatmaps on original MRI scans
-- **Interpretation Tools**: Clinical-friendly explanation interfaces
-
-### 📊 **Comprehensive Evaluation**
-- **Classification Metrics**: Accuracy, precision, recall, F1-score, specificity
-- **ROC Analysis**: Area Under Curve (AUC-ROC) with confidence intervals
-- **Confusion Matrix**: Detailed per-class performance breakdown
-- **Patient-Level Evaluation**: Slice aggregation for patient-wise diagnosis
-- **Cross-Validation**: K-fold validation for robust performance estimation
-- **Statistical Significance**: P-value testing and confidence interval reporting
-
-### 🏥 **Clinical-Grade Data Pipeline**
-- **BraTS2021 Dataset**: Brain Tumor Segmentation benchmark dataset
-- **Z-Score Normalization**: Standardized preprocessing (mean=0, std=1)
-- **Data Augmentation**: Random rotations, flips, intensity adjustments
-- **Quality Control**: Automated slice filtering and artifact detection
-- **Train/Val/Test Split**: Stratified 70/15/15 splits maintaining class balance
-- **Metadata Tracking**: Patient IDs, slice numbers, tumor characteristics
-
-### 🚀 **Production-Ready Infrastructure**
-- **Docker Support**: Multi-stage builds with CUDA GPU support
-- **RESTful API**: FastAPI backend with OpenAPI documentation
-- **Model Serving**: Optimized inference with batch processing
-- **Logging & Monitoring**: Structured logging with rotation policies
-- **Experiment Tracking**: YAML-based configuration management
-- **Checkpointing**: Automatic model saving with best validation loss
-- **YAML Configs**: Hyperparameter management and reproducibility
-
----
+The local `data/` directory contains only `raw/`. The previous slice export and smoke-test arrays were removed from the project directory. The current model configs still expect arrays in `data/processed_zscore_v1`, so training requires regenerated inputs.
 
 ## 🏗 System Architecture
 
@@ -139,9 +66,9 @@ NeuroVision AI addresses critical challenges in medical AI through:
 ┌─────────────────────────────────────────────────────────────────────┐
 │                   Data & Model Storage Layer                        │
 │  ┌─────────────────────────────────────────────────────────────┐    │
-│  │  data/processed_zscore_v1/                                  │    │
-│  │  • X_train.npy (446 samples) • X_val.npy (458 samples)      │    │
-│  │  • y_train.npy • y_val.npy • metadata.csv                   │    │
+│  │  data/raw/brats2021/                                        │    │
+│  │  • MRI volumes and segmentation masks                     │    │
+│  │  • Training inputs need regeneration                       │    │
 │  └─────────────────────────────────────────────────────────────┘    │
 │  ┌─────────────────────────────────────────────────────────────┐    │
 │  │  results/checkpoints/                                       │    │
@@ -200,50 +127,8 @@ NeuroVision AI/
 │   │   ├── factory.py               # Model factory pattern
 │   │   ├── resnet_baseline.py       # Standard ResNet34
 │   │   └── bayesian_resnet.py       # Bayesian ResNet34 (TumorNet34Bayes)
-│   ├── 📁 data/                     # Data Processing Pipeline
-│   │   ├── __init__.py
-│   │   ├── dataset.py               # PyTorch Dataset classes
-│   │   ├── transforms.py            # Data augmentation
-│   │   └── extract_slices.py        # MRI slice extraction
-│   ├── 📁 training/                 # Training Infrastructure
-│   │   ├── __init__.py
-│   │   ├── train.py                 # Training entry point
-│   │   ├── trainer.py               # Trainer class with validation
-│   │   ├── losses.py                # Loss functions (BCE, Focal)
-│   │   └── evaluate.py              # Evaluation pipeline
-│   ├── 📁 evaluation/               # Model Evaluation & XAI
-│   │   ├── __init__.py
-│   │   ├── metrics.py               # Classification metrics
-│   │   └── gradcam.py               # GradCAM++ implementation
-│   ├── 📁 uncertainty/              # Uncertainty Quantification
-│   │   ├── __init__.py
-│   │   └── monte_carlo.py           # MC Dropout inference
-│   └── 📁 utils/                    # Utility Functions
-│       ├── __init__.py
-│       ├── logger.py                # Logging setup
-│       └── seed.py                  # Reproducibility utilities
-│
-├── 📁 notebooks/                    # 📓 Jupyter Research Notebooks
-│   ├── 01_data_exploration.ipynb    # Dataset analysis & visualization
-│   ├── 02_model_training.ipynb      # Training pipeline & metrics
-│   ├── 03_inference_uncertainty.ipynb # Inference & MC Dropout
-│   └── 04_uncertainty_quantification.ipynb # Comprehensive UQ analysis
-│
-├── 📁 data/                         # 📊 Dataset Storage
-│   ├── splits.json                  # Train/val/test split indices
-│   ├── 📁 processed_zscore_v1/      # Preprocessed data (Z-score normalized)
-│   │   ├── DATA_VERSION.txt         # Data versioning
-│   │   ├── X_train.npy              # Training images (446, 3, 240, 240)
-│   │   ├── y_train.npy              # Training labels (446,)
-│   │   ├── X_val.npy                # Validation images (458, 3, 240, 240)
-│   │   └── y_val.npy                # Validation labels (458,)
-│   ├── 📁 raw/                      # Original BraTS2021 data
-│   │   └── brats2021/               # Raw NIfTI files
-│   └── 📁 processed/                # Intermediate processing
-│       ├── metadata.csv             # Sample metadata
-│       ├── train/                   # Training slice .npy files
-│       ├── val/                     # Validation slice .npy files
-│       └── test/                    # Test slice .npy files
+│   ├── 📁 data/                         # Local dataset storage
+│   └── 📁 raw/brats2021/            # NIfTI volumes and masks
 │
 ├── 📁 configs/                      # ⚙️ Configuration Files
 │   ├── default.yaml                 # Default hyperparameters
@@ -313,15 +198,13 @@ pip install -r requirements.txt
 # 4. Verify PyTorch CUDA (GPU users)
 python -c "import torch; print(f'CUDA available: {torch.cuda.is_available()}'); print(f'CUDA version: {torch.version.cuda if torch.cuda.is_available() else \"N/A\"}')"
 
-# 5. Download processed dataset (if not included)
-# Contact maintainer or download from BraTS2021 challenge
-# Place in data/processed_zscore_v1/
-
-# 6. Verify installation
+# 5. Verify installation
 python -c "from src.models.resnet_baseline import BaselineResNet34; print('✅ Installation successful!')"
 ```
 
 ### Quick Training Run
+
+Run this command after regenerating the training and validation inputs.
 
 ```bash
 # Train baseline model (CPU/GPU auto-detected)
@@ -408,7 +291,7 @@ curl -X POST "http://localhost:8000/predict" \
 
 ---
 
-## 📊 Model Architecture & Performance
+## Model architectures and evidence
 
 ### Baseline ResNet34
 
@@ -436,30 +319,9 @@ curl -X POST "http://localhost:8000/predict" \
 | **KL Regularization** | Weighted KL divergence loss |
 | **Uncertainty** | Weight uncertainty + predictive variance |
 
-### Performance Metrics (Validation Set)
+### Available evidence
 
-| Metric | Baseline ResNet34 | Bayesian ResNet34 |
-|--------|------------------|-------------------|
-| **Accuracy** | 92.4% | 91.8% |
-| **Precision** | 0.91 | 0.90 |
-| **Recall** | 0.89 | 0.88 |
-| **F1-Score** | 0.90 | 0.89 |
-| **AUC-ROC** | 0.96 | 0.95 |
-| **Specificity** | 0.94 | 0.93 |
-
-### Uncertainty Analysis
-
-| Approach | Epistemic | Aleatoric | Total | Computation |
-|----------|-----------|-----------|-------|-------------|
-| **MC Dropout** | 0.045 | 0.032 | 0.077 | 30 × inference time |
-| **Bayesian NN** | 0.052 | 0.028 | 0.080 | 1.5 × training time |
-
-**Interpretation:**
-- **Low Total Uncertainty (<0.05)**: High confidence, reliable prediction
-- **Medium Uncertainty (0.05-0.15)**: Moderate confidence, recommend review
-- **High Uncertainty (>0.15)**: Low confidence, requires expert examination
-
----
+A slice-index lookup trained on the full local train export reached 0.903 validation and 0.912 test AUROC without reading MRI pixels. Use it as a comparison for the next image model. Earlier experiment records are available in Git history at commit `77907e4`. The current checkout has no trained weights or saved held-out model predictions.
 
 ## 🐳 Docker Deployment
 
@@ -587,35 +449,9 @@ Once FastAPI is running, visit:
 
 ---
 
-## 📈 Performance Benchmarks
+## Performance measurement
 
-### Training Performance
-
-| Hardware | Batch Size | Epoch Time | Total Training | GPU Memory |
-|----------|------------|------------|----------------|------------|
-| **RTX 4090** | 32 | 45 sec | 7.5 min (10 epochs) | 6.2 GB |
-| **RTX 3070** | 16 | 90 sec | 15 min (10 epochs) | 4.8 GB |
-| **Tesla V100** | 32 | 60 sec | 10 min (10 epochs) | 7.1 GB |
-| **CPU (i9-12900K)** | 8 | 12 min | 120 min (10 epochs) | 8 GB RAM |
-
-### Inference Performance
-
-| Operation | Hardware | Latency | Throughput |
-|-----------|----------|---------|------------|
-| **Single Prediction** | RTX 3070 | 15 ms | 67 samples/sec |
-| **MC Dropout (30 samples)** | RTX 3070 | 450 ms | 2.2 samples/sec |
-| **Batch Inference (32)** | RTX 3070 | 180 ms | 178 samples/sec |
-| **GradCAM Generation** | RTX 3070 | 80 ms | 12.5 samples/sec |
-
-### Scalability
-
-- ✅ **Data Parallelism**: Multi-GPU training with DataParallel/DistributedDataParallel
-- ✅ **Batch Processing**: Efficient batch inference for high-throughput scenarios
-- ✅ **Memory-Mapped Files**: Handle large datasets exceeding RAM with `mmap_mode='r'`
-- ✅ **Model Quantization**: INT8 quantization reduces model size by 4× (planned)
-- ✅ **ONNX Export**: Cross-platform deployment (ONNX Runtime, TensorRT) (planned)
-
----
+Measure predictive performance and latency after rebuilding the dataset pipeline and saving the checkpoint and held-out predictions. Report input format, hardware, batch size, and whether visualization and uncertainty sampling ran.
 
 ## 🚨 Troubleshooting
 
@@ -710,12 +546,10 @@ git config --system core.longpaths true
 ## 📖 Documentation
 
 ### Comprehensive Guides
-- 📘 **[Model Architecture](./docs/model_architecture.md)** - Detailed neural network specifications
-- 🧮 **[Uncertainty Quantification](./docs/uncertainty_quantification.md)** - UQ theory and implementation
-- 🔍 **[Explainable AI](./docs/explainable_ai.md)** - GradCAM++ and visual explanations
-- 📊 **[Dataset Guide](./docs/dataset.md)** - BraTS2021 preprocessing and structure
-- 🚀 **[Deployment Guide](./docs/deployment.md)** - Production deployment best practices
-- 🔧 **[API Reference](./docs/api_reference.md)** - FastAPI endpoint documentation
+
+- [System architecture](docs/architecture.md)
+- [Backend setup and API](docs/backend.md)
+- [Frontend setup](docs/frontend.md)
 
 ### Code Examples
 
@@ -764,67 +598,12 @@ print(f"Patient-level accuracy: {patient_metrics['accuracy']:.3f}")
 
 ---
 
-## 🎯 Use Cases & Applications
+## Research roadmap
 
-### Hospital & Clinical Settings
-- **🏥 Radiology Workflow Integration**: Assist radiologists in MRI scan triage and prioritization
-- **🩺 Second Opinion System**: Provide AI-powered second opinions for complex cases
-- **📋 Clinical Decision Support**: Integrate uncertainty quantification for risk assessment
-- **⏱️ Emergency Triage**: Rapid brain tumor detection in emergency departments
-
-### Research & Academia
-- **🔬 Medical AI Research**: Benchmark dataset for uncertainty quantification methods
-- **🎓 Educational Tool**: Teaching explainable AI and medical image analysis
-- **📊 Clinical Trial Screening**: Automated patient stratification for clinical trials
-- **🧬 Multi-Modal Fusion**: Foundation for combining MRI with genetic/clinical data
-
-### Telemedicine & Remote Diagnostics
-- **🌐 Remote Screening**: Enable brain tumor screening in underserved regions
-- **📱 Mobile Health**: Integration with telemedicine platforms
-- **🔗 Second-Opinion Networks**: Connect rural clinics with AI-assisted diagnostics
-
-### Healthcare AI Development
-- **🛠️ Model Development**: Template for building medical AI systems
-- **🔍 Algorithm Validation**: Rigorous evaluation framework for medical AI models
-- **📈 Performance Monitoring**: Continuous monitoring and drift detection
-- **🏭 MLOps for Healthcare**: Production-ready medical AI deployment patterns
-
----
-
-## 🗺️ Roadmap
-
-### v1.0 (Current - Research Ready ✅)
-- ✅ **Baseline ResNet34**: High-accuracy brain tumor classification
-- ✅ **Bayesian ResNet34**: Variational inference for weight uncertainty
-- ✅ **Monte Carlo Dropout**: 30-sample epistemic uncertainty quantification
-- ✅ **GradCAM++ Visualization**: Explainable AI heatmaps
-- ✅ **Jupyter Notebooks**: Complete research workflow (data → training → evaluation)
-- ✅ **FastAPI Backend**: RESTful API with OpenAPI documentation
-- ✅ **Docker Support**: Containerized deployment with GPU support
-- ✅ **Comprehensive Logging**: Structured logging with rotation
-- ✅ **Patient-Level Evaluation**: Slice aggregation for clinical decisions
-
-### v2.0 (Planned - Q3 2026 🔄)
-- 🔄 **Multi-Class Classification**: Extend beyond binary to tumor subtypes (glioma, meningioma, pituitary)
-- 🔄 **3D CNNs**: Volumetric analysis using full 3D MRI volumes (not just slices)
-- 🔄 **Ensemble Models**: Combine multiple models for improved accuracy (ResNet + EfficientNet + ViT)
-- 🔄 **Active Learning**: Intelligent sample selection for annotation efficiency
-- 🔄 **Model Monitoring**: Drift detection and performance degradation alerts
-- 🔄 **ONNX Export**: Cross-platform deployment (TensorRT, ONNX Runtime)
-- 🔄 **Web Dashboard**: Real-time monitoring and batch processing UI
-- 🔄 **Federated Learning**: Decentralized training across multiple hospitals
-
-### v3.0 (Future - 2027 🚀)
-- 🚀 **Vision Transformers**: Explore ViT/Swin Transformer architectures for medical imaging
-- 🚀 **Multi-Modal Fusion**: Integrate MRI + CT + clinical text + genomics
-- 🚀 **Segmentation Models**: U-Net for precise tumor boundary delineation
-- 🚀 **Longitudinal Analysis**: Track tumor progression over time series MRIs
-- 🚀 **Edge Deployment**: Mobile/edge device inference (TensorFlow Lite, CoreML)
-- 🚀 **Differential Privacy**: Privacy-preserving training for HIPAA compliance
-- 🚀 **Counterfactual Explanations**: "What-if" scenarios for model interpretability
-- 🚀 **Clinical Validation**: Multi-center prospective clinical trials
-
----
+1. Rebuild the training inputs from the verified patient split and preserve the patient ID and center-slice index for each row.
+2. Train and evaluate the deterministic baseline on the held-out patients. Compare it with the slice-index baseline.
+3. Align the app's input with the validated FLAIR preprocessing. Evaluate uncertainty and Grad-CAM separately.
+4. Evaluate speed and generalization on the intended input population before a live deployment.
 
 ## 🤝 Contributing
 
@@ -964,16 +743,9 @@ This project is licensed under the **MIT License** – see the [LICENSE](LICENSE
 - You will comply with all applicable medical device regulations (FDA, EU MDR, etc.)
 - You will obtain necessary IRB/ethics approvals for research use
 
-### Data Privacy & HIPAA Compliance
+### Research uploads
 
-**This codebase does not store patient data by default, but users must ensure:**
-- ✅ Proper de-identification of medical images (remove PHI)
-- ✅ Secure storage and transmission of patient data
-- ✅ Compliance with HIPAA, GDPR, or local regulations
-- ✅ Signed BAAs (Business Associate Agreements) if applicable
-- ✅ Audit logging of all patient data access
-
-**The developers are NOT responsible for your data handling practices.**
+The Flask demo retains original images and overlays in memory and exposes them through its prediction history API. Use de-identified research samples only.
 
 ### Citation
 
@@ -982,7 +754,7 @@ If you use NeuroVision AI in your research, please cite:
 ```bibtex
 @software{neurovision_ai_2026,
   author = {Surya Hariharan},
-  title = {NeuroVision AI: Clinical-Grade Brain Tumor Classification with Bayesian Uncertainty Quantification},
+  title = {NeuroVision AI: Research Prototype for Glioma MRI Slice Flagging},
   year = {2026},
   publisher = {GitHub},
   url = {https://github.com/Surya-Hariharan/NeuroVision-AI},
@@ -1045,51 +817,19 @@ A: No, NeuroVision AI is a research tool only. Clinical deployment requires exte
 A: We use BraTS2021 (Brain Tumor Segmentation Challenge). You can also use your own institutional data after proper de-identification and IRB approval.
 
 **Q: How do I interpret uncertainty values?**  
-A: Low uncertainty (<0.05) indicates high model confidence. High uncertainty (>0.15) suggests ambiguous cases requiring expert review. See [uncertainty_quantification.md](./docs/uncertainty_quantification.md).
+A: The current entropy and dropout statistics are experimental. A decision threshold has yet to be validated.
 
 **Q: Can I deploy this on cloud platforms (AWS, Azure, GCP)?**  
-A: Yes! Use our Docker container with cloud GPU instances. See [deployment.md](./docs/deployment.md) for guides.
+A: See the [backend guide](docs/backend.md#deployment) for options to host a research demo.
 
 **Q: How do I add new tumor types?**  
-A: Modify `num_classes` in model configs, update dataset classes, and retrain. Multi-class support is planned for v2.0.
+A: A tumor-type model requires a separate cohort with labels for each tumor type and an evaluation designed for that task.
 
 **Q: Is GPU required?**  
-A: No, but highly recommended. CPU training/inference is 50-100× slower than GPU.
+A: CPU and CUDA paths are available. Measure latency on the hardware and workload you intend to use.
 
 **Q: How do I contribute medical imaging data?**  
 A: Contact us at suryahariharan2006@gmail.com with dataset details. All data must be de-identified and have appropriate research permissions.
-
----
-
-<div align="center">
-
-**🧠 Advancing Medical AI Through Uncertainty Quantification | 🔬 Research-Ready | 🏥 Clinical-Safe | 📊 Explainable**
-
-*Empowering radiologists and clinicians with transparent, trustworthy AI-assisted diagnostics* 🌍
-
----
-
-**⭐ Star this repository if it helped your medical AI research! ⭐**
-
-![Made with PyTorch](https://img.shields.io/badge/Made%20with-PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)
-![Powered by CUDA](https://img.shields.io/badge/Powered%20by-CUDA-76B900?style=for-the-badge&logo=nvidia&logoColor=white)
-![Medical AI](https://img.shields.io/badge/Medical-AI-9b59b6?style=for-the-badge)
-![Uncertainty Quantification](https://img.shields.io/badge/Uncertainty-Quantification-e74c3c?style=for-the-badge)
-![Explainable AI](https://img.shields.io/badge/Explainable-AI-3498db?style=for-the-badge)
-
-**Keywords**: `deep-learning` • `medical-imaging` • `uncertainty-quantification` • `explainable-ai` • `brain-tumor` • `pytorch` • `bayesian-neural-networks` • `gradcam` • `resnet` • `healthcare-ai` • `clinical-decision-support`
-
----
-
-### 🏆 Built with Research Excellence
-
-This project demonstrates production-grade medical AI engineering:
-- ✅ **Rigorous Evaluation**: Comprehensive metrics beyond accuracy (precision, recall, AUC-ROC, patient-level)
-- ✅ **Clinical Safety**: Uncertainty quantification for risk-aware predictions
-- ✅ **Explainability**: GradCAM++ visual explanations for clinician trust
-- ✅ **Reproducibility**: YAML configs, random seeds, comprehensive documentation
-- ✅ **Scalability**: Docker deployment, GPU acceleration, API serving
-- ✅ **Ethics**: Medical disclaimer, HIPAA guidance, responsible AI practices
 
 ---
 
@@ -1128,17 +868,5 @@ Special thanks to:
 ---
 
 **🔬 "In God we trust, all others must bring data." – W. Edwards Deming**
-
-*Applying rigorous uncertainty quantification to ensure AI predictions are transparent, trustworthy, and clinically actionable.*
-
----
-
-</div>
-
-**Last Updated**: February 28, 2026  
-**Version**: 1.0.0  
-**Status**: ✅ Production-Ready for Research
-
----
 
 © 2026 Surya Hariharan. Released under MIT License. All rights reserved.

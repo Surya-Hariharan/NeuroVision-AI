@@ -373,24 +373,11 @@ FLASK_DEBUG=False
 ## Data Pipeline
 
 ### Training Data Structure
-```
-data/
-├── raw/                    # Raw BraTS2021 data
-│   └── brats2021/
-├── processed_zscore_v1/    # Z-score normalized
-│   ├── X_train.npy         # Training images
-│   ├── y_train.npy         # Training labels
-│   ├── X_val.npy           # Validation images
-│   └── y_val.npy           # Validation labels
-└── splits.json             # Train/val/test splits
-```
+
+Local source volumes and masks are stored under `data/raw/brats2021/`. The training configs still expect generated arrays in `data/processed_zscore_v1/`. Restore the previous patient assignments from Git history or create a new patient manifest before generating inputs.
 
 ### Data Preprocessing Pipeline
-1. **Slice Extraction:** Extract 2D slices from 3D MRI volumes
-2. **Normalization:** Z-score normalization per modality
-3. **Resizing:** Resize to 224×224
-4. **Augmentation:** Random flips, rotations (training only)
-5. **Conversion:** Convert to PyTorch tensors
+The intended pipeline normalizes the nonzero foreground of a 3D FLAIR volume, stacks three neighboring axial slices, and resizes to 224 × 224 for the model. Training applies augmentation. The current standalone extractor has regeneration disabled. The web demo takes a single PNG/JPEG and uses a separate preprocessing path. See the [dataset and orientation notes](../README.md#brats-2021-dataset-and-orientation).
 
 ---
 

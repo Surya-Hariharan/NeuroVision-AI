@@ -29,7 +29,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               href="/diagnosis" 
               className={`hover:text-primary transition-colors ${location === "/diagnosis" ? "text-primary" : ""}`}
             >
-              Diagnosis Platform
+              Research Demo
             </Link>
           </nav>
 
@@ -57,15 +57,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <span className="font-display font-bold text-xl">NeuroVision AI</span>
               </div>
               <p className="text-muted-foreground leading-relaxed max-w-sm">
-                Empowering healthcare professionals with state-of-the-art Deep Learning 
-                and Explainable AI for accurate neurological diagnostics.
+                A research prototype for MRI slice scoring and visualization.
               </p>
             </div>
             <div>
               <h4 className="font-display font-semibold mb-4">Platform</h4>
               <ul className="space-y-3 text-sm text-muted-foreground">
                 <li><Link href="/" className="hover:text-primary transition-colors">Home</Link></li>
-                <li><Link href="/diagnosis" className="hover:text-primary transition-colors">Diagnosis Engine</Link></li>
+                <li><Link href="/diagnosis" className="hover:text-primary transition-colors">Research Demo</Link></li>
                 <li><Link href="#" className="hover:text-primary transition-colors">Research</Link></li>
               </ul>
             </div>

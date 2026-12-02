@@ -2,7 +2,7 @@
 
 ## Overview
 
-The NeuroVision AI frontend is a modern, responsive web application built with React 18, TypeScript, and Vite. It provides an intuitive interface for medical professionals to upload brain scans, view AI-powered predictions, and explore explainable visualization heatmaps.
+The NeuroVision AI frontend is a modern, responsive web application built with React 18, TypeScript, and Vite. The research demo accepts de-identified PNG or JPEG samples and displays experimental model output and Grad-CAM++ overlays. The intended model input is a stack of adjacent FLAIR slices. See the [dataset and orientation notes](../README.md#brats-2021-dataset-and-orientation).
 
 ---
 

@@ -13,7 +13,6 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
 import { usePredict } from "@/hooks/use-predictions";
 import { type Prediction } from "@shared/schema";
 import {
@@ -21,8 +20,6 @@ import {
   FileImage,
   X,
   Loader2,
-  AlertCircle,
-  CheckCircle2,
   Activity,
   BrainCircuit,
   BarChart4,
@@ -113,12 +110,11 @@ export default function Diagnosis() {
       <div className="container mx-auto px-4 md:px-6 py-12 max-w-7xl">
         <div className="mb-10">
           <h1 className="text-3xl md:text-4xl font-bold mb-4">
-            Diagnosis Engine
+            MRI Slice Research Demo
           </h1>
           <p className="text-muted-foreground text-lg max-w-2xl">
-            Upload an MRI or CT scan image for immediate neurological analysis.
-            Our models process the data securely and provide explainable
-            heatmaps.
+            Upload a de-identified MRI sample image to inspect experimental scores
+            and activation maps. The upload demo accepts 2D images.
           </p>
         </div>
 
@@ -157,7 +153,7 @@ export default function Diagnosis() {
                   <div className="space-y-4">
                     <div className="relative rounded-xl overflow-hidden border border-border group">
                       <img
-                        src={preview}
+                        src={preview ?? undefined}
                         alt="Scan preview"
                         className="w-full h-48 object-cover object-center"
                       />
@@ -274,72 +270,21 @@ export default function Diagnosis() {
                   animate={{ opacity: 1, y: 0 }}
                   className="grid grid-cols-1 md:grid-cols-2 gap-6"
                 >
-                  {/* Primary Result Card */}
-                  <Card className="md:col-span-2 overflow-hidden border-border/50 shadow-lg">
-                    <div
-                      className={`h-2 w-full ${predictionResult.result.toUpperCase().includes("TUMOR") ? "bg-destructive" : "bg-success"}`}
-                    />
-                    <CardContent className="p-6 md:p-8 flex flex-col md:flex-row items-center gap-8">
-                      <div className="flex-1 space-y-4 text-center md:text-left">
-                        <div className="inline-flex items-center gap-2">
-                          {predictionResult.result
-                            .toUpperCase()
-                            .includes("TUMOR") ? (
-                            <AlertCircle className="w-6 h-6 text-destructive" />
-                          ) : (
-                            <CheckCircle2 className="w-6 h-6 text-success" />
-                          )}
-                          <h2 className="text-sm font-bold tracking-widest text-muted-foreground uppercase">
-                            DIAGNOSIS RESULT
-                          </h2>
-                        </div>
-
-                        <div className="space-y-1">
-                          <h3
-                            className={`text-4xl md:text-5xl font-bold ${predictionResult.result.toUpperCase().includes("TUMOR") ? "text-destructive" : "text-success"}`}
-                          >
-                            {predictionResult.result}
-                          </h3>
-                          <p className="text-xl text-muted-foreground">
-                            Confidence:{" "}
-                            {(predictionResult.confidence * 100).toFixed(1)}%
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="w-full md:w-1/3 flex justify-center">
-                        <div className="relative w-32 h-32 flex items-center justify-center">
-                          <svg className="w-full h-full transform -rotate-90">
-                            <circle
-                              cx="64"
-                              cy="64"
-                              r="56"
-                              className="stroke-muted fill-none"
-                              strokeWidth="12"
-                            />
-                            <circle
-                              cx="64"
-                              cy="64"
-                              r="56"
-                              className={`fill-none ${predictionResult.result.toUpperCase().includes("TUMOR") ? "stroke-destructive" : "stroke-success"} transition-all duration-1000`}
-                              strokeWidth="12"
-                              strokeDasharray="351.8"
-                              strokeDashoffset={
-                                351.8 - 351.8 * predictionResult.confidence
-                              }
-                              strokeLinecap="round"
-                            />
-                          </svg>
-                          <div className="absolute flex flex-col items-center justify-center">
-                            <span className="text-3xl font-bold">
-                              {(predictionResult.confidence * 100).toFixed(0)}
-                            </span>
-                            <span className="text-xs text-muted-foreground">
-                              %
-                            </span>
-                          </div>
-                        </div>
-                      </div>
+                  <Card className="md:col-span-2 border-border/50 shadow-lg">
+                    <CardHeader>
+                      <CardTitle>Experimental slice score</CardTitle>
+                      <CardDescription>
+                        This score is uncalibrated and intended for research.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="flex items-baseline gap-3">
+                      <span className="text-4xl font-bold">
+                        {(predictionResult.result === "No Tumor"
+                          ? 1 - predictionResult.confidence
+                          : predictionResult.confidence
+                        ).toFixed(3)}
+                      </span>
+                      <span className="text-muted-foreground">Positive-class score</span>
                     </CardContent>
                   </Card>
 
@@ -363,8 +308,7 @@ export default function Diagnosis() {
                           />
                           <div className="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-black/80 to-transparent">
                             <p className="text-xs text-white/90">
-                              Heatmap indicates regions influencing the model's
-                              prediction.
+                              Activation map for the positive-class score.
                             </p>
                           </div>
                         </div>
@@ -424,19 +368,6 @@ export default function Diagnosis() {
                               )}
                               className="h-1.5"
                             />
-                          </div>
-                          <div className="pt-2">
-                            <Badge
-                              variant={
-                                (predictionResult.entropy || 0) < 0.3
-                                  ? "secondary"
-                                  : "destructive"
-                              }
-                            >
-                              {(predictionResult.entropy || 0) < 0.3
-                                ? "High Model Certainty"
-                                : "Low Model Certainty"}
-                            </Badge>
                           </div>
                         </CardContent>
                       </Card>

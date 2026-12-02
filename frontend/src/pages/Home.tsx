@@ -31,7 +31,7 @@ export default function Home() {
           >
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary mb-8 border border-primary/20 shadow-sm">
               <span className="flex h-2 w-2 rounded-full bg-primary animate-pulse"></span>
-              <span className="text-sm font-medium">Next-Generation Diagnostic AI</span>
+              <span className="text-sm font-medium">MRI research prototype</span>
             </div>
             
             <h1 className="text-5xl md:text-7xl font-bold mb-6 leading-tight">
@@ -40,14 +40,13 @@ export default function Home() {
             </h1>
             
             <p className="text-lg md:text-xl text-muted-foreground mb-10 leading-relaxed max-w-2xl mx-auto">
-              Harness the power of Deep Learning combined with Explainable AI (XAI) 
-              to detect neurological abnormalities with unparalleled accuracy and interpretability.
+              Explore experimental MRI slice scores and Grad-CAM++ overlays with de-identified research images.
             </p>
             
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link href="/diagnosis">
                 <Button size="lg" className="w-full sm:w-auto text-base h-14 px-8 rounded-full shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 transition-all group">
-                  Try Diagnosis Platform
+                  Open research demo
                   <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
                 </Button>
               </Link>
@@ -67,7 +66,7 @@ export default function Home() {
           <div className="text-center mb-16">
             <h2 className="text-3xl md:text-4xl font-bold mb-4">Why NeuroVision?</h2>
             <p className="text-muted-foreground max-w-xl mx-auto">
-              Our platform bridges the gap between complex neural networks and clinical practice by providing transparent, quantifiable results.
+              Inspect the model output, dropout statistics, and activation maps for a sample image.
             </p>
           </div>
 
@@ -75,37 +74,37 @@ export default function Home() {
             <FeatureCard 
               icon={<Activity className="w-8 h-8 text-primary" />}
               title="Deep Learning Core"
-              description="State-of-the-art CNN architectures trained on vast medical datasets for pinpoint accuracy in tumor detection."
+              description="A ResNet34 baseline for studying glioma-bearing FLAIR slices."
               delay={0.1}
             />
             <FeatureCard 
               icon={<Eye className="w-8 h-8 text-accent" />}
               title="Explainable AI (Grad-CAM++)"
-              description="Don't just trust the black box. Visual heatmaps show exactly which regions of the scan influenced the model's decision."
+              description="Inspect image regions associated with the model output."
               delay={0.2}
             />
             <FeatureCard 
               icon={<Target className="w-8 h-8 text-blue-500" />}
               title="Uncertainty Quantification"
-              description="Statistical models evaluate predictive entropy, letting clinicians know when the AI is highly confident or unsure."
+              description="Inspect predictive entropy and score variation across repeated dropout passes."
               delay={0.3}
             />
             <FeatureCard 
               icon={<Zap className="w-8 h-8 text-amber-500" />}
-              title="Real-time Inference"
-              description="Optimized serving infrastructure delivers insights in milliseconds, accelerating critical workflow."
+              title="Inference Demo"
+              description="Submit a research image and inspect the model response."
               delay={0.4}
             />
             <FeatureCard 
               icon={<ShieldCheck className="w-8 h-8 text-emerald-500" />}
-              title="Secure & Private"
-              description="Processing happens entirely locally or securely in the cloud without storing sensitive patient PHI."
+              title="Research Uploads"
+              description="Use de-identified samples. The demo retains uploads and results in memory."
               delay={0.5}
             />
             <FeatureCard 
               icon={<Microscope className="w-8 h-8 text-purple-500" />}
-              title="Research Ready"
-              description="Export comprehensive analysis reports and metadata directly into your clinical research pipelines."
+              title="Dataset"
+              description="Development uses BraTS brain MRI volumes and glioma masks."
               delay={0.6}
             />
           </div>
@@ -125,13 +124,13 @@ export default function Home() {
         </div>
         
         <div className="container relative z-10 mx-auto px-4 md:px-6 text-center max-w-3xl">
-          <h2 className="text-4xl font-bold mb-6">Ready to see the future of diagnostics?</h2>
+          <h2 className="text-4xl font-bold mb-6">Explore the research demo</h2>
           <p className="text-xl text-muted-foreground mb-10">
-            Upload a sample scan and experience the interpretability of our platform firsthand.
+            Upload a de-identified MRI sample image to inspect an experimental output.
           </p>
           <Link href="/diagnosis">
             <Button size="lg" className="text-lg h-14 px-10 rounded-full shadow-xl shadow-primary/20">
-              Start Free Analysis
+              Open research demo
             </Button>
           </Link>
         </div>
