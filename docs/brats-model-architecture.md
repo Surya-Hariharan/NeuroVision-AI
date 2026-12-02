@@ -8,7 +8,7 @@ The first model estimates whether an axial FLAIR slice from a known glioma study
 
 The dataset and slice-position benchmarks below were verified locally. Model choices, hyperparameters, thresholds for release, and all model comparisons are experimental specifications. Establish performance by running the experiments and saving the results.
 
-The FLAIR workflow reads explicit patient partitions, scores a separate held-out test set, and uses the same volume preprocessing at inference time. [Training](../src/training/train_flair.py) · [Preprocessing](../src/flair.py) · [Inference](../src/app/flair_inference.py)
+The FLAIR workflow reads explicit patient partitions, scores a separate held-out test set, and uses the same volume preprocessing at inference time. [Training](../src/training/flair_trainer.py) · [Preprocessing](../src/flair.py) · [Inference](../src/app/flair_inference.py)
 
 ## 1. Freeze the patient partitions
 

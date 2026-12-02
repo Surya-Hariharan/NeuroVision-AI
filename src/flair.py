@@ -9,6 +9,7 @@ from torch.nn import functional as F
 VOLUME_SHAPE = (240, 240, 155)
 AFFINE = np.array([[-1, 0, 0, 0], [0, -1, 0, 239], [0, 0, 1, 0], [0, 0, 0, 1]])
 IMAGE_SIZE = 224
+ENCODER_BATCH_SIZE = 32
 MASK_AREA_MM2 = 576
 PREPROCESSING = "brats2021-axial-flair-zscore-v1"
 

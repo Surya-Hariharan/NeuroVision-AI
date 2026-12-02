@@ -6,13 +6,13 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 
 import Home from "@/pages/Home";
-import Diagnosis from "@/pages/Diagnosis";
+import FlairSliceReview from "@/pages/FlairSliceReview";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
-      <Route path="/diagnosis" component={Diagnosis} />
+      <Route path="/diagnosis" component={FlairSliceReview} />
       {/* Fallback to 404 */}
       <Route component={NotFound} />
     </Switch>

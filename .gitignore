@@ -173,10 +173,6 @@ coverage.xml
 .dmypy.json
 dmypy.json
 
-# ===== Docker =====
-*.log
-.dockerignore
-
 # ===== GPU & CUDA =====
 *.fatbin
 *.cubin

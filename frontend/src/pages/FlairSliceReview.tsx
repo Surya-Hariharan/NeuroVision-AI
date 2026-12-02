@@ -18,7 +18,7 @@ const resultSchema = z.object({
   })),
 });
 
-export default function Diagnosis() {
+export default function FlairSliceReview() {
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<z.infer<typeof resultSchema> | null>(null);
   const [error, setError] = useState("");
@@ -33,11 +33,13 @@ export default function Diagnosis() {
     try {
       const form = new FormData();
       form.append("file", file);
-      const response = await fetch(`${config.apiBaseUrl}/api/predict/volume`, { method: "POST", body: form });
-      const data = await response.json();
+      const response = await fetch(`${config.flairApiBaseUrl}/api/predict/volume`, { method: "POST", body: form });
+      const data = await response.json().catch(() => null);
       if (!response.ok) {
-        const message = data.detail ?? data.message;
-        throw new Error(typeof message === "string" ? message : "The study could not be scored.");
+        const message = data?.detail ?? data?.message;
+        if (typeof message === "string") throw new Error(message);
+        if (response.status === 413) throw new Error("The upload exceeds 15 MiB.");
+        throw new Error(`The FLAIR service returned HTTP ${response.status}.`);
       }
       setResult(resultSchema.parse(data));
     } catch (failure) {
@@ -93,6 +95,9 @@ export default function Diagnosis() {
               <p className="mt-1 text-sm text-muted-foreground">
                 {result.slices_above_threshold} of {result.slices_scored} slices crossed the review threshold of {result.threshold.toFixed(3)}.
                 {" "}The experimental score targets at least {result.label_area_mm2} mm² of mask coverage.
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Server processing time {(result.inference_time_ms / 1000).toFixed(2)} s
               </p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">

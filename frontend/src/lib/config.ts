@@ -9,6 +9,7 @@ const getApiBaseUrl = (): string => {
 
 export const config = {
   apiBaseUrl: getApiBaseUrl(),
+  flairApiBaseUrl: import.meta.env.VITE_FLAIR_API_BASE_URL || import.meta.env.VITE_API_BASE_URL || "http://localhost:8000",
 
   // API endpoints
   api: {
