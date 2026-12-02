@@ -5,6 +5,7 @@ torchvision>=0.15.0
 # Scientific Computing
 numpy>=1.24.0
 nibabel>=5.0
+pandas>=2.0
 scipy>=1.11.0
 
 # Machine Learning
@@ -29,6 +30,7 @@ tqdm>=4.65.0
 fastapi>=0.104.0
 uvicorn[standard]>=0.24.0
 python-multipart>=0.0.6
+requests>=2.31.0
 
 # Flask Backend API
 flask==3.0.0

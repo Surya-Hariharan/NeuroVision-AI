@@ -40,7 +40,7 @@ export default function Home() {
             </h1>
             
             <p className="text-lg md:text-xl text-muted-foreground mb-10 leading-relaxed max-w-2xl mx-auto">
-              Explore experimental MRI slice scores and Grad-CAM++ overlays with de-identified research images.
+              Rank axial slices in a de-identified, BraTS-style FLAIR volume for research review.
             </p>
             
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -66,7 +66,7 @@ export default function Home() {
           <div className="text-center mb-16">
             <h2 className="text-3xl md:text-4xl font-bold mb-4">Why NeuroVision?</h2>
             <p className="text-muted-foreground max-w-xl mx-auto">
-              Inspect the model output, dropout statistics, and activation maps for a sample image.
+              Inspect the highest-scoring axial slices in a prepared MRI study.
             </p>
           </div>
 
@@ -79,26 +79,26 @@ export default function Home() {
             />
             <FeatureCard 
               icon={<Eye className="w-8 h-8 text-accent" />}
-              title="Explainable AI (Grad-CAM++)"
-              description="Inspect image regions associated with the model output."
+              title="Axial slice previews"
+              description="Review thumbnails of the highest-scoring slices."
               delay={0.2}
             />
             <FeatureCard 
               icon={<Target className="w-8 h-8 text-blue-500" />}
-              title="Uncertainty Quantification"
-              description="Inspect predictive entropy and score variation across repeated dropout passes."
+              title="Review threshold"
+              description="See how many slices cross the threshold selected on validation data."
               delay={0.3}
             />
             <FeatureCard 
               icon={<Zap className="w-8 h-8 text-amber-500" />}
               title="Inference Demo"
-              description="Submit a research image and inspect the model response."
+              description="Submit a prepared FLAIR volume and score its axial slices."
               delay={0.4}
             />
             <FeatureCard 
               icon={<ShieldCheck className="w-8 h-8 text-emerald-500" />}
               title="Research Uploads"
-              description="Use de-identified samples. The demo retains uploads and results in memory."
+              description="Use de-identified samples for volume review."
               delay={0.5}
             />
             <FeatureCard 
@@ -126,7 +126,7 @@ export default function Home() {
         <div className="container relative z-10 mx-auto px-4 md:px-6 text-center max-w-3xl">
           <h2 className="text-4xl font-bold mb-6">Explore the research demo</h2>
           <p className="text-xl text-muted-foreground mb-10">
-            Upload a de-identified MRI sample image to inspect an experimental output.
+            Upload a de-identified FLAIR volume to inspect experimental slice scores.
           </p>
           <Link href="/diagnosis">
             <Button size="lg" className="text-lg h-14 px-10 rounded-full shadow-xl shadow-primary/20">

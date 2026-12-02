@@ -1,8 +1,29 @@
 # NeuroVision AI
 
-NeuroVision AI is a research prototype for flagging axial FLAIR slices with glioma mask coverage. It includes a ResNet34 baseline, experimental uncertainty methods, and a web demo for inspecting scores and Grad-CAM++ overlays.
+NeuroVision AI scores axial FLAIR slices within known glioma studies. The web demo ranks slices from a prepared BraTS-style `.nii.gz` volume using a single ResNet34 checkpoint. The score targets at least 576 mm² of reference mask coverage on the center slice.
 
-**Current status.** The checkout has no trained checkpoint or reproducible held-out model result. Use the web demo with de-identified research samples. Its current PNG/JPEG upload path is separate from the intended three-slice FLAIR input used for training.
+## Train and run the FLAIR app
+
+Install the Python dependencies with a CUDA-enabled PyTorch build if training on an NVIDIA GPU. Reuse the patient indexes in `artifacts/dataset_split`. To rebuild a missing index from the project root in PowerShell, run:
+
+```powershell
+$assignments = Join-Path $env:TEMP 'neurovision-brats2021-assignments.json'
+git show 2bf995f:data/splits.json | Set-Content -LiteralPath $assignments -Encoding utf8
+python src/data/build_brats_index.py --assignments $assignments
+```
+
+```text
+python -m src.training.train_flair
+python -m uvicorn src.app.main:app --host 127.0.0.1 --port 8000
+python -m flask --app backend/app.py run --host 127.0.0.1 --port 5000
+```
+
+Run the servers in separate terminals. In `frontend/`, run `npm ci` and `npm run dev`, then open the Research Demo and choose a prepared FLAIR volume. Training saves `results/flair_resnet34/model.pt`, `metrics.json`, and `test_predictions.csv`. FastAPI reads that checkpoint by default. Set `FLAIR_MODEL_PATH` to serve a checkpoint saved elsewhere.
+
+- [Data exploration](notebooks/01_data_exploration.ipynb) inspects the split, slice labels, and an example with its mask.
+- [Model training](notebooks/02_model_training.ipynb) starts the same trainer and reads its output.
+- [Held-out evaluation](notebooks/03_model_evaluation.ipynb) reads saved predictions and plots the operating characteristics.
+- [Model inference](notebooks/04_model_inference.ipynb) uses the saved checkpoint and volume scoring code from FastAPI.
 
 ## BraTS 2021 dataset and orientation
 
@@ -14,7 +35,7 @@ In NiiVue, open a FLAIR file and optionally add its matching segmentation as an 
 
 BraTS inputs have already been registered, resampled, and skull-stripped. Incoming scans need a separate validation of modality, orientation, spacing, alignment, and preprocessing before model evaluation. A PNG or JPEG upload lacks the affine and adjacent-slice context.
 
-The local `data/` directory contains only `raw/`. The previous slice export and smoke-test arrays were removed from the project directory. The current model configs still expect arrays in `data/processed_zscore_v1`, so training requires regenerated inputs.
+The local `data/` directory contains only `raw/`. The FLAIR trainer reads the original volumes and the axial indexes directly. The earlier array-based workflow remains available for historical experiments when its inputs are present.
 
 ## 🏗 System Architecture
 
@@ -24,7 +45,7 @@ The local `data/` directory contains only `raw/`. The previous slice export and 
 ┌─────────────────────────────────────────────────────────────────────┐
 │                  Jupyter Notebooks (Development)                    │
 │  • 01_data_exploration.ipynb    • 02_model_training.ipynb           │
-│  • 03_inference_uncertainty.ipynb • 04_uncertainty_quantification   │
+│  • 03_model_evaluation.ipynb     • 04_model_inference.ipynb         │
 └──────────────────────┬──────────────────────────────────────────────┘
                        │ Interactive Research & Experimentation
                        ↓
@@ -269,8 +290,8 @@ jupyter notebook
 # Recommended order:
 # 1. 01_data_exploration.ipynb
 # 2. 02_model_training.ipynb
-# 3. 03_inference_uncertainty.ipynb
-# 4. 04_uncertainty_quantification.ipynb
+# 3. 03_model_evaluation.ipynb
+# 4. 04_model_inference.ipynb
 ```
 
 ### FastAPI Server

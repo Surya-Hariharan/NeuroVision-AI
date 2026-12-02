@@ -33,6 +33,7 @@ project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
 from src.app.inference import BrainTumorInference
+from src.app.flair_inference import router as flair_router
 from src.evaluation.gradcam import GradCAMpp, apply_colormap, overlay_cam_on_image
 
 
@@ -113,6 +114,7 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc"
 )
+app.include_router(flair_router)
 
 # CORS middleware (configure according to your needs)
 app.add_middleware(
@@ -144,9 +146,7 @@ async def startup_event():
         # Check if model file exists
         model_path = Path(MODEL_PATH)
         if not model_path.exists():
-            print(f"⚠️  WARNING: Model not found at {MODEL_PATH}")
-            print(f"   API will start but predictions will fail until a model is provided.")
-            print(f"   Place your trained model at: {model_path.absolute()}")
+            print(f"Legacy PNG/JPEG checkpoint unavailable at {MODEL_PATH}.")
             inference_model = None
         else:
             print(f"📦 Loading model from: {MODEL_PATH}")
@@ -159,7 +159,7 @@ async def startup_event():
     
     except Exception as e:
         print(f"❌ Error loading model: {e}")
-        print(f"   API will start but predictions will fail.")
+        print("Legacy PNG/JPEG inference is unavailable.")
         inference_model = None
     
     print("="*80)
@@ -185,7 +185,8 @@ async def root():
         "message": "NeuroVision AI - Brain Tumor Classification API",
         "version": "1.0.0",
         "documentation": "/docs",
-        "health": "/health"
+        "health": "/health/flair",
+        "volume_prediction": "/predict/volume",
     }
 
 

@@ -9,6 +9,7 @@ This backend handles:
 """
 import time
 from datetime import datetime
+import requests
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from pydantic import ValidationError
@@ -90,7 +91,7 @@ def health_check():
     """Health check endpoint"""
     try:
         # Check ML backend health
-        ml_health = ml_service.health_check()
+        ml_health = ml_service.health_check(path="/health/flair")
         
         return jsonify({
             'status': 'ok',
@@ -107,6 +108,22 @@ def health_check():
             'mlBackend': 'unavailable',
             'error': str(e)
         }), 503
+
+
+@app.post('/api/predict/volume')
+def predict_volume():
+    scan = request.files.get('file')
+    if scan is None or not scan.filename:
+        return jsonify(message='Choose a FLAIR .nii.gz file.'), 400
+    try:
+        response = requests.post(
+            f'{config.ML_BACKEND_URL}/predict/volume',
+            files={'file': (scan.filename, scan.stream, 'application/gzip')},
+            timeout=config.ML_BACKEND_TIMEOUT,
+        )
+        return jsonify(response.json()), response.status_code
+    except requests.RequestException:
+        return jsonify(message='The FLAIR inference service is unavailable.'), 503
 
 
 @app.route('/api/predict/visualization', methods=['POST'])

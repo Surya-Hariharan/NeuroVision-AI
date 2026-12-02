@@ -18,11 +18,11 @@ class MLInferenceService:
         self.timeout = config.ML_BACKEND_TIMEOUT
         self.session = requests.Session()
         
-    def health_check(self) -> Dict[str, Any]:
+    def health_check(self, path: str = '/health') -> Dict[str, Any]:
         """Check if ML backend is healthy and model is loaded"""
         try:
             response = self.session.get(
-                f"{self.base_url}/health",
+                f"{self.base_url}{path}",
                 timeout=5
             )
             response.raise_for_status()
