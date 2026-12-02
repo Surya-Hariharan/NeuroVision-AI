@@ -74,7 +74,7 @@ Earlier image-based inference and experimental models are available through thei
 
 ## Notebooks
 
-1. [Data exploration](notebooks/01_data_exploration.ipynb)
+1. [BraTS data exploration and quality audit](notebooks/01_data_exploration.ipynb) checks all volumes and mask labels, split integrity, and slice-position bias. It includes training-only intensity samples and multiplanar overlays. The optional TCIA crosswalk manifest adds site coverage.
 2. [Training with live progress](notebooks/02_model_training.ipynb)
 3. [Held-out evaluation and error analysis](notebooks/03_model_evaluation.ipynb)
 4. [Inference using the saved checkpoint](notebooks/04_model_inference.ipynb)
