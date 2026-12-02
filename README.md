@@ -42,7 +42,7 @@ Use Python 3.11 and Node.js. Install the [CUDA-enabled PyTorch build](https://py
 python -m pip install -r requirements.txt
 ```
 
-With a checkpoint available, run these commands in **two terminals**.
+Start with **Train your first checkpoint** below. Once the checkpoint is saved, run these commands in **two terminals**.
 
 | API terminal · repository root | Web terminal · repository root |
 | --- | --- |
@@ -51,9 +51,9 @@ With a checkpoint available, run these commands in **two terminals**.
 Open [FLAIR slice review](http://127.0.0.1:5173/diagnosis). Check [model readiness](http://127.0.0.1:8000/health/flair) if the app cannot score a volume.
 
 <details>
-<summary><strong>Train a new checkpoint</strong></summary>
+<summary><strong>Train your first checkpoint</strong></summary>
 
-The raw MRI files, generated indexes, and trained weights are stored locally. Put the BraTS case folders under `data/raw/brats2021/`. Reuse `artifacts/dataset_split` if it already exists, or rebuild it in PowerShell.
+Put the raw BraTS case folders under `data/raw/brats2021/`. Build the patient and slice indexes from the repository root in PowerShell. If `artifacts/dataset_split` already exists for this dataset, reuse it.
 
 ```powershell
 $assignments = Join-Path $env:TEMP 'neurovision-brats2021-assignments.json'
@@ -61,10 +61,10 @@ git show 2bf995f:data/splits.json | Set-Content -LiteralPath $assignments -Encod
 python src/data/build_brats_index.py --assignments $assignments
 ```
 
-Use a fresh output directory for each run.
+For the first run, use the path that the app and notebooks expect. Choose a fresh output directory for later runs to keep the earlier checkpoints.
 
 ```powershell
-python -m src.training.train_flair --device cuda --max-hours 10 --output results/flair_resnet34_next
+python -m src.training.train_flair --device cuda --max-hours 10
 ```
 
 The default is **10 epochs** with AdamW, learning rate `1e-4`, weight decay `1e-4`, dropout `0.2`, and classifier batch size **128**. The frozen ImageNet encoder processes up to **32 slices** at a time. Run `python -m src.training.train_flair --help` for overrides.
@@ -82,7 +82,7 @@ The wall-clock limit covers feature extraction, training, held-out evaluation, a
 <details>
 <summary><strong>Serve a different checkpoint or change the API host</strong></summary>
 
-FastAPI loads `results/flair_resnet34/model.pt` by default. To serve the example training output, set the checkpoint path in the API terminal and restart the API.
+FastAPI loads `results/flair_resnet34/model.pt` by default. For a later run saved elsewhere, set the checkpoint path in the API terminal and restart the API.
 
 ```powershell
 $env:FLAIR_MODEL_PATH = 'results/flair_resnet34_next/model.pt'
@@ -95,23 +95,7 @@ The frontend calls FastAPI directly. Set `VITE_FLAIR_API_BASE_URL` before starti
 
 ## Model and results
 
-The served checkpoint uses an ImageNet-pretrained ResNet34 with a frozen backbone and a trained binary classifier head. The score threshold was selected on validation patients. Results below use the **188 held-out test patients and 29,140 axial slices** from the project’s patient split.
-
-| Test metric | Served checkpoint |
-| --- | ---: |
-| AUROC | **0.975** |
-| Average precision | **0.945** |
-| Slice sensitivity | **92.3%** |
-| Slice specificity | **91.1%** |
-
-<details>
-<summary><strong>Where the model misses and what training costs</strong></summary>
-
-Sensitivity was **78.3%** when the reference area was **576 to under 1,152 mm²**, and **96.6%** at **1,152 mm² or more**. The [held-out evaluation notebook](notebooks/03_model_evaluation.ipynb) breaks down these errors by mask area and identifies cases for review.
-
-A separate 10-epoch runtime check finished in **2 minutes 9 seconds** on an RTX 4060 Laptop GPU, including preparation, evaluation, and saving. PyTorch peak reserved GPU memory was **374 MiB**. This is a measured run on one machine.
-
-</details>
+The workflow trains a binary classifier head on a frozen ImageNet-pretrained ResNet34 backbone. Validation patients determine the checkpoint and score threshold. Training evaluates the selected model on held-out patients and writes AUROC, average precision, slice sensitivity, and slice specificity to `metrics.json`. Use the [held-out evaluation notebook](notebooks/03_model_evaluation.ipynb) to inspect your run's curves, confusion matrix, and errors by mask area.
 
 ## Data and quality checks
 
@@ -119,22 +103,21 @@ The project starts from the **1,251 labeled cases** in the BraTS 2021 Task 1 tra
 
 | Internal protocol | Train | Validation | Test |
 | --- | ---: | ---: | ---: |
-| Patient split used by the served checkpoint | 875 | 188 | 188 |
+| Patient split used by the default trainer | 875 | 188 | 188 |
 | Site-held-out split for separate generalization experiments | 724 | 145 | 382 |
 
 <details>
-<summary><strong>Explore the dataset audit findings</strong></summary>
+<summary><strong>Run the dataset quality audit</strong></summary>
 
-- All **6,255 NIfTI files** matched the prepared grid. All **1,251 masks** passed the label and volume checks. The byte-level check found no exact duplicates within a sequence.
-- **23 of 24** sites appear in multiple partitions of the patient protocol. The site-held-out protocol has **zero** site overlap.
-- **16,132** training axial slices intersect a mask below the area cutoff. Slice position alone reached **0.867 validation AUROC** on the axial task, making it a meaningful comparison for an image model.
-- Intensity checks used **24 training cases per MRI sequence**. Representative training overlays show alignment across sequences and planes.
+The notebook checks NIfTI geometry, mask values and volumes, byte-identical files, and patient split integrity. It shows training overlays, summarizes sampled intensity distributions, and measures how accurately slice position alone predicts the label. Site coverage is included when the optional TCIA crosswalk manifest is available.
 
 [Open the BraTS data exploration notebook](notebooks/01_data_exploration.ipynb)
 
 </details>
 
 ## Notebooks
+
+On a fresh checkout, generate the patient indexes first, then run the notebooks in this order.
 
 | Notebook | Use it to |
 | --- | --- |

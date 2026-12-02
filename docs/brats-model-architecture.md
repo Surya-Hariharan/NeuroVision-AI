@@ -6,7 +6,7 @@ The current web path uses one axial FLAIR ResNet34. The ImageNet encoder is froz
 
 The first model estimates whether an axial FLAIR slice from a known glioma study has at least 576 mm² of tumor-mask coverage. It establishes whether MRI pixels improve on a strong slice-position baseline. The primary model for the volume viewer is a four-sequence 3D U-Net that predicts a glioma mask. These are two measurable tasks. Patient-level screening requires a separate cohort with tumor-negative exams and representative alternative findings.
 
-The dataset and slice-position benchmarks below were verified locally. Model choices, hyperparameters, thresholds for release, and all model comparisons are experimental specifications. Establish performance by running the experiments and saving the results.
+Run the dataset audit and slice-position baseline before training. Record the resulting metrics and use the held-out protocol to measure each trained model.
 
 The FLAIR workflow reads explicit patient partitions, scores a separate held-out test set, and uses the same volume preprocessing at inference time. [Training](../src/training/flair_trainer.py) · [Preprocessing](../src/flair.py) · [Inference](../src/app/flair_inference.py)
 
@@ -19,7 +19,7 @@ The FLAIR workflow reads explicit patient partitions, scores a separate held-out
 
 All 1,251 local IDs match the official labeled BraTS 2021 Task 1 training cohort. The four images and mask for each case share a 240 × 240 × 155 grid, 1 mm spacing, and LPS voxel orientation. Axial, coronal, and sagittal are views of that common grid. The source data were co-registered, resampled, and skull-stripped. The two project protocols reuse patients across protocols. Tune, calibrate, and train each protocol independently so the UCSF test site contributes no model-selection information to the site-held-out run. [BraTS benchmark and preprocessing](https://arxiv.org/html/2107.02314#S2) · [TCIA crosswalk and data access](https://www.cancerimagingarchive.net/analysis-result/rsna-asnr-miccai-brats-2021/) · [CLAIM partitioning guidance](https://pmc.ncbi.nlm.nih.gov/articles/PMC11304031/)
 
-- Use `artifacts/dataset_split/patients.csv` and its nine plane indexes for the patient split. Use `artifacts/brats2021_source_verified/patients_with_source.csv` and the indexes beside it for the site-held-out run. Pin the manifest and index hashes to each run. Check that every case, sequence, and derived slice belongs to exactly one partition in that run.
+- Rebuild `artifacts/dataset_split` with the [README commands](../README.md#train-and-run-the-flair-app). For the optional site-held-out run, use the TCIA crosswalk to match BraTS 2021 IDs in the Task 1 Training cohort to their numeric site IDs. Assign site 18 to test, sites 4, 16, 20, and 21 to validation, and all remaining sites to training. Save this as the `train`, `val`, and `test` case lists expected by `src/data/build_brats_index.py --assignments`, then build to a separate output directory. Pin the manifest and index hashes to each run.
 - Keep the test labels outside the training, tuning, checkpoint, calibration, and postprocessing entry points. A missing partition or unresolved patient ID is a hard error. Use a seeded, patient-grouped subdivision of validation to separate model selection from calibration and threshold fitting. Record those assignments before tuning.
 - Treat tumor volume, location, enhancing-label presence, and source site as reporting groups. Keep them out of the image model's input. A mask-derived location or size would leak the answer at inference time.
 
@@ -39,18 +39,7 @@ Use ResNet34 with an ImageNet-initialized encoder and one logit. Start with axia
 
 The primary reference label is `mask_area_mm2 >= 576`. This keeps the previous axial 1% threshold on its 240 × 240 mm grid and defines a constant physical area across other planes. The negative class includes small mask intersections. Report `0 < area < 576 mm²` separately and measure the performance of a separately predeclared any-mask experiment if small-lesion detection is required. The research cutoff has no clinical validation.
 
-The following validation baselines use the train-set positive rate at each slice index and zero image pixels. The new rule includes every indexed slice. Compare image models against these results on the same slices and recompute the baseline for any different inclusion rule.
-
-| Protocol | Plane | Validation positive rate | Position-only AUROC | Position-only average precision |
-| --- | --- | ---: | ---: | ---: |
-| Patient | Axial | 29.52% | 0.8670 | 0.6535 |
-| Patient | Coronal | 22.97% | 0.8605 | 0.5501 |
-| Patient | Sagittal | 17.75% | 0.8386 | 0.4179 |
-| Site held out | Axial | 34.26% | 0.8976 | 0.7684 |
-| Site held out | Coronal | 27.00% | 0.8834 | 0.6625 |
-| Site held out | Sagittal | 19.96% | 0.8490 | 0.4717 |
-
-Reproduce the baselines from the repository root with `python src/evaluation/slice_position_baseline.py artifacts/dataset_split` or pass `artifacts/brats2021_source_verified` for the second protocol. [Baseline implementation](../src/evaluation/slice_position_baseline.py)
+The slice-position baseline uses the training positive rate at each indexed slice position. Run `python src/evaluation/slice_position_baseline.py artifacts/dataset_split` after generating the indexes. Pass the corresponding site-held-out index directory for that protocol. Compare the image model with the position-only result on the same slices. [Baseline implementation](../src/evaluation/slice_position_baseline.py)
 
 ### 3D localization
 
