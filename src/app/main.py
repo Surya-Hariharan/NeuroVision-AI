@@ -34,6 +34,7 @@ sys.path.insert(0, str(project_root))
 
 from src.app.inference import BrainTumorInference
 from src.app.flair_inference import router as flair_router
+from src.app.lesion_inference import router as lesion_router
 from src.evaluation.gradcam import GradCAMpp, apply_colormap, overlay_cam_on_image
 
 
@@ -115,6 +116,7 @@ app = FastAPI(
     redoc_url="/redoc"
 )
 app.include_router(flair_router)
+app.include_router(lesion_router)
 
 # CORS middleware (configure according to your needs)
 app.add_middleware(

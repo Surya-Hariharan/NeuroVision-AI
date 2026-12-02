@@ -40,13 +40,13 @@ export default function Home() {
             </h1>
             
             <p className="text-lg md:text-xl text-muted-foreground mb-10 leading-relaxed max-w-2xl mx-auto">
-              Rank axial slices in a de-identified, BraTS-style FLAIR volume for research review.
+              Review registered brain MRI in three planes and inspect experimental lesion masks and measurements.
             </p>
             
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <Link href="/diagnosis">
+              <Link href="/lesion-review">
                 <Button size="lg" className="w-full sm:w-auto text-base h-14 px-8 rounded-full shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 transition-all group">
-                  Open research demo
+                  Open MRI lesion review
                   <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
                 </Button>
               </Link>
@@ -66,33 +66,33 @@ export default function Home() {
           <div className="text-center mb-16">
             <h2 className="text-3xl md:text-4xl font-bold mb-4">Why NeuroVision?</h2>
             <p className="text-muted-foreground max-w-xl mx-auto">
-              Inspect the highest-scoring axial slices in a prepared MRI study.
+              Review lesion regions in a prepared, de-identified MRI study.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             <FeatureCard 
               icon={<Activity className="w-8 h-8 text-primary" />}
-              title="Deep Learning Core"
-              description="A ResNet34 baseline for studying glioma-bearing FLAIR slices."
+              title="Lesion segmentation"
+              description="A RadImageNet-initialized model uses four MRI sequences to predict BraTS lesion regions."
               delay={0.1}
             />
             <FeatureCard 
               icon={<Eye className="w-8 h-8 text-accent" />}
-              title="Axial slice previews"
-              description="Review thumbnails of the highest-scoring slices."
+              title="Multiplanar viewer"
+              description="Navigate axial, coronal and sagittal views and switch between sequences."
               delay={0.2}
             />
             <FeatureCard 
               icon={<Target className="w-8 h-8 text-blue-500" />}
-              title="Review threshold"
-              description="See how many slices cross the threshold selected on validation data."
+              title="Physical measurements"
+              description="Read predicted regional volumes in mL and anatomical extents in mm."
               delay={0.3}
             />
             <FeatureCard 
               icon={<Zap className="w-8 h-8 text-amber-500" />}
-              title="Inference Demo"
-              description="Submit a prepared FLAIR volume and score its axial slices."
+              title="Grad-CAM++"
+              description="Inspect the whole-tumor attribution on the axial slice with the largest predicted area."
               delay={0.4}
             />
             <FeatureCard 
@@ -126,11 +126,11 @@ export default function Home() {
         <div className="container relative z-10 mx-auto px-4 md:px-6 text-center max-w-3xl">
           <h2 className="text-4xl font-bold mb-6">Explore the research demo</h2>
           <p className="text-xl text-muted-foreground mb-10">
-            Upload a de-identified FLAIR volume to inspect experimental slice scores.
+            Upload a prepared FLAIR, T1, post-contrast T1 and T2 MRI from the same study.
           </p>
-          <Link href="/diagnosis">
+          <Link href="/lesion-review">
             <Button size="lg" className="text-lg h-14 px-10 rounded-full shadow-xl shadow-primary/20">
-              Open research demo
+              Open MRI lesion review
             </Button>
           </Link>
         </div>

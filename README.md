@@ -1,18 +1,40 @@
 # NeuroVision AI
 
-**Axial FLAIR slice review for glioma research**
+**MRI lesion review and axial FLAIR slice scoring for glioma research**
 
 [![Model: ResNet34](https://img.shields.io/badge/Model-ResNet34-6D28D9?style=flat-square)](#model-and-results)
 [![Dataset: BraTS 2021](https://img.shields.io/badge/Dataset-BraTS_2021-087E80?style=flat-square)](#data-and-quality-checks)
 [![Runtime: FastAPI and Vite](https://img.shields.io/badge/Runtime-FastAPI_%2B_Vite-2563EB?style=flat-square)](#train-and-run-the-flair-app)
 [![License: MIT](https://img.shields.io/badge/License-MIT-475569?style=flat-square)](LICENSE)
 
-[Quick start](#train-and-run-the-flair-app) · [Model and results](#model-and-results) · [Data and EDA](#data-and-quality-checks) · [Notebooks](#notebooks) · [Troubleshooting](#troubleshooting)
+[MRI lesion review](#mri-lesion-review) · [Quick start](#train-and-run-the-flair-app) · [Model and results](#model-and-results) · [Data and EDA](#data-and-quality-checks) · [Notebooks](#notebooks) · [Troubleshooting](#troubleshooting)
 
 Upload a prepared, de-identified FLAIR `.nii.gz` volume. NeuroVision scores all **155 axial slices** and previews the **five highest-scoring**. Each prediction uses three adjacent slices and targets **at least 576 mm²** of reference mask on the center slice.
 
 > [!IMPORTANT]
 > This is a research tool for reviewing slices in known glioma studies. A low slice score cannot rule out a tumor. The app expects the prepared BraTS grid and has no patient-level screening validation.
+
+## MRI lesion review
+
+Open **/lesion-review** to view FLAIR, T1, T1 post-contrast and T2 in axial, coronal and sagittal planes. The viewer opens local NIfTI files in the browser. **Analyze study** sends all four volumes to FastAPI. Use de-identified studies prepared to match BraTS, including co-registration, skull stripping, and 1 mm isotropic spacing. The lesion workflow is for research review. It needs external and clinical validation before patient use.
+
+The [segmentation notebook](notebooks/05_lesion_segmentation.ipynb) shows the training command, learning curves and held-out evaluation. Install the repo dependencies in a Python 3.11 environment with a CUDA-enabled PyTorch 2.3 or newer, build the patient manifest using the data setup below, and download the pinned [PyTorch conversion of the RadImageNet ResNet50 encoder](https://huggingface.co/Lab-Rasool/RadImageNet/blob/1c94f2700886f822c953989255e039352fba6c56/ResNet50.pt). The trainer checks the SHA-256 and loads each encoder parameter. See the [RadImageNet project](https://github.com/BMEII-AI/RadImageNet) for the original release.
+
+```powershell
+conda activate torch-gpu
+New-Item -ItemType Directory -Force artifacts/pretrained | Out-Null
+curl.exe --fail --location "https://huggingface.co/Lab-Rasool/RadImageNet/resolve/1c94f2700886f822c953989255e039352fba6c56/ResNet50.pt" --output artifacts/pretrained/radimagenet-resnet50.pt
+python -m src.training.train_lesion --weights artifacts/pretrained/radimagenet-resnet50.pt --epochs 30 --hours 10
+```
+
+The 2.5D model stacks three adjacent axial slices for each of four sequences (12 channels). A learned 1×1 adapter feeds the RadImageNet ResNet50 encoder, whose BatchNorm statistics stay frozen. A U-Net decoder with two-convolution GroupNorm blocks fuses skip connections at 1/16, 1/8, 1/4 and 1/2 resolution and a full-resolution input branch, so boundaries are predicted at input resolution. Auxiliary heads at 1/4 and 1/2 resolution add deep supervision during training. The loss combines cross-entropy and soft Dice on the whole tumor, tumor core and enhancing tumor regions.
+
+Each step loads one patient and samples eight tumor-containing and four other brain slices, without replacement when available. Augmentation applies a random rotation of up to ±15°, scaling of 0.9–1.1, small translation, left–right flip, and a separate intensity gain and offset per sequence. Mixed-precision AdamW starts at 5e-5 for the encoder and 5e-4 for the adapter and decoder. A 500-step linear warmup leads into per-step cosine decay, with gradient clipping at norm 12. `--epochs` is an upper bound. After each epoch the trainer measures its duration and shortens the schedule if needed, so the held-out evaluation still fits within `--hours`. It reports full-study Dice on a fixed 24-patient validation cohort each epoch for checkpoint selection, then evaluates the selected model on all validation and test patients. Metrics include Dice, symmetric HD95 on paired nonempty regions, and volume and anatomical-extent errors in physical units. The notebook also groups test Dice by reference volume quartile.
+
+The backend loads `results/radimagenet_lesion/best.pt`. Set `LESION_MODEL_PATH` to load a checkpoint from another run directory. Start FastAPI with `python -X utf8 -m uvicorn src.app.main:app --host 127.0.0.1 --port 8000` and Vite with `npm --prefix frontend run dev`.
+
+The mask gives whole tumor, tumor core and enhancing tumor volume in mL and their left–right, anterior–posterior and inferior–superior extents in mm. Extents span each predicted region, including disconnected foci, and are distinct from clinical response diameters. [Grad-CAM++](https://arxiv.org/abs/1710.11063) uses a first-gradient approximation to render a separate heatmap of the whole-tumor score on the axial slice with the largest predicted area. BraTS supports segmentation evaluation in prepared glioma cases. Hospital deployment needs validation on representative local protocols and cases, including tumor-negative scans and inputs outside the trained distribution.
+
 
 ## From scan to slice review
 

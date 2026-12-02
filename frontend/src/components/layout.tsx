@@ -29,15 +29,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
               href="/diagnosis" 
               className={`hover:text-primary transition-colors ${location === "/diagnosis" ? "text-primary" : ""}`}
             >
-              Research Demo
+              FLAIR Slice Review
             </Link>
+            <Link href="/lesion-review" className={location === "/lesion-review" ? "text-primary" : "hover:text-primary"}>MRI Lesion Review</Link>
           </nav>
 
           <div className="flex items-center gap-4">
-            <Link href="/diagnosis">
+            <Link href="/lesion-review">
               <Button className="hidden md:flex gap-2 rounded-full shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 transition-all">
                 <Sparkles className="w-4 h-4" />
-                Try Platform
+                Open MRI Viewer
               </Button>
             </Link>
           </div>
