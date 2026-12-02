@@ -134,7 +134,7 @@ results/
 artifacts/
 
 # Large dataset directories
-data/
+/data/
 !data/splits.json
 datasets/
 
