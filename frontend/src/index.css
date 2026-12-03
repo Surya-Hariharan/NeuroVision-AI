@@ -1,74 +1,61 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Flat surfaces and thin lines, so the scan and the tissue colours are the only rich things on screen. */
 @layer base {
   :root {
-    --font-sans: 'Plus Jakarta Sans', sans-serif;
-    --font-display: 'Outfit', sans-serif;
-
-    --background: 210 40% 98%; /* Light gray-blue background */
-    --foreground: 222 47% 11%;
-    
+    --background: 210 14% 97%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-    
-    --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    
-    /* Medical Blue - #2563EB */
-    --primary: 221 83% 53%;
-    --primary-foreground: 210 40% 98%;
-    
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    
-    /* Purple Accent - #7C3AED */
-    --accent: 262 83% 58%;
-    --accent-foreground: 210 40% 98%;
-    
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    
-    --success: 142 71% 45%;
-    --success-foreground: 210 40% 98%;
-    
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 221 83% 53%;
-    
-    --radius: 0.75rem;
-
-    --elevate-1: rgba(0,0,0, .03);
-    --elevate-2: rgba(0,0,0, .08);
+    --card-foreground: 213 18% 10%;
+    --foreground: 213 18% 10%;
+    --muted: 210 14% 93%;
+    --muted-foreground: 211 11% 40%;
+    --border: 210 16% 89%;
+    --input: 210 16% 89%;
+    --primary: 229 69% 50%;
+    --primary-foreground: 0 0% 100%;
+    --ring: 229 69% 50%;
+    --warning: 34 100% 28%;
+    --ready: 150 64% 29%;
+    color-scheme: light;
   }
+  .dark {
+    --background: 216 15% 6%;
+    --card: 218 15% 10%;
+    --card-foreground: 210 15% 92%;
+    --foreground: 210 15% 92%;
+    --muted: 218 14% 15%;
+    --muted-foreground: 213 11% 62%;
+    --border: 217 15% 18%;
+    --input: 217 15% 18%;
+    --primary: 228 100% 77%;
+    --primary-foreground: 216 15% 6%;
+    --ring: 228 100% 77%;
+    --warning: 39 87% 62%;
+    --ready: 150 52% 58%;
+    color-scheme: dark;
+  }
+  * { @apply border-border; scrollbar-width: thin; }
+  body { @apply bg-background text-[15px] leading-normal text-foreground antialiased; font-family: 'Schibsted Grotesk', system-ui, sans-serif; }
+  :focus-visible { @apply outline outline-2 outline-offset-2 outline-ring; }
 }
 
-@layer base {
-  * {
-    @apply border-border;
+@layer components {
+  .panel { @apply rounded-[10px] border bg-card; }
+  .button-primary, .button-secondary {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed;
   }
-  body {
-    @apply bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary;
-    font-family: var(--font-sans);
-  }
-  h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-display);
-    @apply font-bold tracking-tight;
-  }
+  .button-primary { @apply bg-primary text-primary-foreground enabled:hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground; }
+  .button-secondary { @apply border bg-card enabled:hover:bg-muted disabled:opacity-50; }
+  .segments { @apply flex shrink-0 gap-0.5 rounded-lg bg-muted p-0.5; }
+  .segment { @apply whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] text-muted-foreground transition-colors enabled:hover:text-foreground disabled:opacity-40; }
+  .segment[aria-pressed="true"] { @apply bg-card font-medium text-foreground shadow-sm; }
+  .link { @apply text-[13px] font-medium text-primary underline-offset-4 hover:underline disabled:opacity-40; }
 }
 
-/* Beautiful utility classes for gradients and glassmorphism */
-@layer utilities {
-  .text-gradient {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-primary to-accent;
-  }
-  .bg-glass {
-    @apply bg-white/70 backdrop-blur-xl border border-white/20 shadow-xl;
-  }
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0.01ms !important; }
 }

@@ -1,36 +1,26 @@
 import { lazy, Suspense } from "react";
-import { Switch, Route } from "wouter";
-import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { Toaster } from "@/components/ui/toaster";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { Route, Switch } from "wouter";
+import LatticeLoader from "@/components/lattice-loader/LatticeLoader";
+import History from "@/pages/History";
+import Home from "@/pages/Home";
+import Model from "@/pages/Model";
 import NotFound from "@/pages/not-found";
 
-import Home from "@/pages/Home";
+// The viewer library is large, so the review page loads separately.
+const Review = lazy(() => import("@/pages/Review"));
 
-const LesionReview = lazy(() => import("@/pages/LesionReview"));
-
-function Router() {
+export default function App() {
   return (
-    <Switch>
-      <Route path="/" component={Home} />
-      <Route path="/lesion-review">
-        <Suspense fallback={<p className="p-6" role="status">Loading MRI viewer…</p>}><LesionReview /></Suspense>
-      </Route>
-      <Route component={NotFound} />
-    </Switch>
+    <Suspense fallback={<div className="grid min-h-screen place-items-center"><LatticeLoader label="Loading the viewer" cellSize={5} gap={2} fontSize={14} color="hsl(var(--primary))" /></div>}>
+      <Switch>
+        <Route path="/" component={Home} />
+        <Route path="/review" component={Review} />
+        <Route path="/lesion-review" component={Review} />
+        <Route path="/history" component={History} />
+        <Route path="/model" component={Model} />
+        <Route path="/about" component={Model} />
+        <Route component={NotFound} />
+      </Switch>
+    </Suspense>
   );
 }
-
-function App() {
-  return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Router />
-        <Toaster />
-      </TooltipProvider>
-    </QueryClientProvider>
-  );
-}
-
-export default App;

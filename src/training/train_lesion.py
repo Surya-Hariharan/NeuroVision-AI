@@ -43,7 +43,7 @@ class TrainingSettings:
     batch_size: int = 16            # slices per step: 4 slices from each of 4 patients
     encoder_lr: float = 5e-5
     decoder_lr: float = 5e-4
-    workers: int = 4
+    workers: int = 2                # each Windows worker commits about 2.6 GB of virtual memory
     selection_patients: int = 64    # fixed validation patients for picking the best epoch
     seed: int = 42
     resume: bool = False

@@ -1,163 +1,79 @@
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
-import { motion } from "framer-motion";
-import { 
-  ArrowRight, 
-  Activity, 
-  Eye, 
-  Target, 
-  Zap, 
-  ShieldCheck, 
-  Microscope 
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
+import GradientWaves from "@/components/GradientWaves";
 import { Layout } from "@/components/layout";
-import { Card, CardContent } from "@/components/ui/card";
+import { fetchStatus, ModelStatus, TISSUES } from "@/features/lesion";
+import { useDark } from "@/hooks/use-dark";
+
+const STEPS = [
+  ["Add the study", "Drop the FLAIR, T1, T1ce and T2 volumes of one patient. They stay in your browser while you preview them."],
+  ["Run the analysis", "The model reads the brain from three viewing planes and combines the answers."],
+  ["Read the result", "Scroll the scan with the predicted tumor on it, check the warnings, then download the mask and measurements."],
+] as const;
+
+const OUTPUTS = [
+  ["Tumor mask", "Three tissues, each shown or hidden on the scan and downloadable as NIfTI."],
+  ["Measurements", "Volume and extent of the whole tumor, tumor core and enhancing tumor."],
+  ["Input checks", "Warnings when a study looks unlike the training data."],
+  ["Grad-CAM++", "A heatmap of what raised the tumor score on one slice."],
+] as const;
 
 export default function Home() {
+  const dark = useDark();
+  const [status, setStatus] = useState<ModelStatus>("checking");
+  const refresh = useCallback(() => { setStatus("checking"); void fetchStatus().then(setStatus); }, []);
+  useEffect(refresh, [refresh]);
+
   return (
-    <Layout>
-      {/* Hero Section */}
-      <section className="relative overflow-hidden py-24 lg:py-32">
-        {/* Background Gradients */}
-        <div className="absolute top-0 -left-4 w-72 h-72 bg-primary/20 rounded-full mix-blend-multiply filter blur-3xl opacity-70 animate-blob" />
-        <div className="absolute top-0 -right-4 w-72 h-72 bg-accent/20 rounded-full mix-blend-multiply filter blur-3xl opacity-70 animate-blob animation-delay-2000" />
-        <div className="absolute -bottom-8 left-20 w-72 h-72 bg-secondary/20 rounded-full mix-blend-multiply filter blur-3xl opacity-70 animate-blob animation-delay-4000" />
-
-        <div className="container relative z-10 mx-auto px-4 md:px-6 text-center max-w-4xl">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-          >
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary mb-8 border border-primary/20 shadow-sm">
-              <span className="flex h-2 w-2 rounded-full bg-primary animate-pulse"></span>
-              <span className="text-sm font-medium">MRI research prototype</span>
-            </div>
-            
-            <h1 className="text-5xl md:text-7xl font-bold mb-6 leading-tight">
-              See Beyond the Scans with <br className="hidden md:block" />
-              <span className="text-gradient">NeuroVision</span>
-            </h1>
-            
-            <p className="text-lg md:text-xl text-muted-foreground mb-10 leading-relaxed max-w-2xl mx-auto">
-              Review registered brain MRI in three planes and inspect experimental lesion masks and measurements.
-            </p>
-            
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <Link href="/lesion-review">
-                <Button size="lg" className="w-full sm:w-auto text-base h-14 px-8 rounded-full shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 transition-all group">
-                  Open MRI lesion review
-                  <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                </Button>
-              </Link>
-              <Link href="#features">
-                <Button size="lg" variant="outline" className="w-full sm:w-auto text-base h-14 px-8 rounded-full bg-background/50 backdrop-blur-sm">
-                  Learn More
-                </Button>
-              </Link>
-            </div>
-          </motion.div>
+    <Layout status={status} onRefresh={refresh}>
+      <section className="relative isolate flex min-h-[40rem] flex-col overflow-hidden border-b bg-card sm:min-h-[calc(100vh-10rem)]">
+        <div aria-hidden className="absolute -inset-x-[30%] bottom-0 -z-10 h-[34%] sm:h-[60%] [mask-image:linear-gradient(to_bottom,transparent,black_35%)]">
+          <GradientWaves lightMode={!dark} horizonColor={dark ? "#2747d6" : "#3552d8"} waveColor={dark ? "#16205a" : "#7d98ff"}
+            crestColor={dark ? "#8aa2ff" : "#c9d4ff"} speed={0.25} amplitude={2} fogDepth={45} zoom={1.15} grain={0.08} quality="low" dpr={1.25}
+            swellOnClick={false} parallaxStrength={0.25} mouseStrength={0.35} />
         </div>
-      </section>
-
-      {/* Features Grid */}
-      <section id="features" className="py-24 bg-muted/30">
-        <div className="container mx-auto px-4 md:px-6">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-4xl font-bold mb-4">Why NeuroVision?</h2>
-            <p className="text-muted-foreground max-w-xl mx-auto">
-              Review lesion regions in a prepared, de-identified MRI study.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            <FeatureCard 
-              icon={<Activity className="w-8 h-8 text-primary" />}
-              title="Lesion segmentation"
-              description="A RadImageNet-initialized model uses four MRI sequences to predict BraTS lesion regions."
-              delay={0.1}
-            />
-            <FeatureCard 
-              icon={<Eye className="w-8 h-8 text-accent" />}
-              title="Multiplanar viewer"
-              description="Navigate axial, coronal and sagittal views and switch between sequences."
-              delay={0.2}
-            />
-            <FeatureCard 
-              icon={<Target className="w-8 h-8 text-blue-500" />}
-              title="Physical measurements"
-              description="Read predicted regional volumes in mL and anatomical extents in mm."
-              delay={0.3}
-            />
-            <FeatureCard 
-              icon={<Zap className="w-8 h-8 text-amber-500" />}
-              title="Grad-CAM++"
-              description="Inspect the whole-tumor attribution on the axial slice with the largest predicted area."
-              delay={0.4}
-            />
-            <FeatureCard 
-              icon={<ShieldCheck className="w-8 h-8 text-emerald-500" />}
-              title="Research Uploads"
-              description="Use de-identified samples for volume review."
-              delay={0.5}
-            />
-            <FeatureCard 
-              icon={<Microscope className="w-8 h-8 text-purple-500" />}
-              title="Dataset"
-              description="Development uses BraTS brain MRI volumes and glioma masks."
-              delay={0.6}
-            />
+        <div className="mx-auto w-full max-w-[1080px] px-4 pt-16 sm:px-6 sm:pt-24">
+          <h1 className="max-w-3xl text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl">Glioma segmentation you can inspect slice by slice</h1>
+          <p className="mt-5 max-w-xl text-lg text-muted-foreground">Upload four MRI sequences, see the predicted tumor on the scan and take the measurements with you. For research use only.</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href="/review" className="button-primary px-6">Analyze a study</Link>
+            <Link href="/review?sample=first" className="button-secondary px-6">Open a sample study</Link>
           </div>
         </div>
       </section>
 
-      {/* CTA Section */}
-      <section className="py-24 relative overflow-hidden">
-        {/* abstract brain / medical image */}
-        <div className="absolute inset-0 z-0">
-          <img 
-            src="https://images.unsplash.com/photo-1559757175-5700dde675bc?w=1920&h=1080&fit=crop&q=80&auto=format" 
-            alt="Medical research background" 
-            className="w-full h-full object-cover opacity-10"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-background via-background/80 to-background/20" />
-        </div>
-        
-        <div className="container relative z-10 mx-auto px-4 md:px-6 text-center max-w-3xl">
-          <h2 className="text-4xl font-bold mb-6">Explore the research demo</h2>
-          <p className="text-xl text-muted-foreground mb-10">
-            Upload a prepared FLAIR, T1, post-contrast T1 and T2 MRI from the same study.
-          </p>
-          <Link href="/lesion-review">
-            <Button size="lg" className="text-lg h-14 px-10 rounded-full shadow-xl shadow-primary/20">
-              Open MRI lesion review
-            </Button>
-          </Link>
-        </div>
-      </section>
+      <div className="mx-auto w-full max-w-[1080px] px-4 sm:px-6">
+        <section aria-labelledby="how-heading" className="py-16">
+          <h2 id="how-heading" className="text-2xl font-bold tracking-tight">How a review works</h2>
+          <ol className="mt-8 grid gap-8 md:grid-cols-3">
+            {STEPS.map(([title, text], index) => (
+              <li key={title} className="border-t-2 !border-foreground pt-4">
+                <h3 className="font-bold">{index + 1}. {title}</h3>
+                <p className="mt-2 text-muted-foreground">{text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section aria-labelledby="outputs-heading" className="grid gap-8 border-t py-16 md:grid-cols-[1fr_2fr]">
+          <div>
+            <h2 id="outputs-heading" className="text-2xl font-bold tracking-tight">What you get</h2>
+            <ul className="mt-5 space-y-2 text-sm">
+              {TISSUES.map(({ label, name, rgb }) => <li key={label} className="flex items-center gap-3"><span aria-hidden className="size-3 rounded-sm" style={{ background: `rgb(${rgb})` }} />{name}</li>)}
+            </ul>
+          </div>
+          <dl className="divide-y border-y">
+            {OUTPUTS.map(([term, text]) => (
+              <div key={term} className="grid gap-1 py-4 sm:grid-cols-[10rem_1fr]"><dt className="font-medium">{term}</dt><dd className="text-muted-foreground">{text}</dd></div>
+            ))}
+          </dl>
+        </section>
+
+        <footer className="flex flex-wrap justify-between gap-4 border-t py-8 text-[13px] text-muted-foreground">
+          <p className="max-w-prose">Trained on BraTS 2021 glioma studies. It has not been validated for clinical use and cannot rule out a tumor.</p>
+          <Link href="/model" className="link">See how well the model does</Link>
+        </footer>
+      </div>
     </Layout>
-  );
-}
-
-function FeatureCard({ icon, title, description, delay }: { icon: React.ReactNode, title: string, description: string, delay: number }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-100px" }}
-      transition={{ duration: 0.5, delay }}
-    >
-      <Card className="h-full bg-card/50 backdrop-blur border-border/50 shadow-lg hover:shadow-xl hover:border-primary/20 transition-all duration-300 group">
-        <CardContent className="p-8">
-          <div className="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-            {icon}
-          </div>
-          <h3 className="text-xl font-bold mb-3">{title}</h3>
-          <p className="text-muted-foreground leading-relaxed">
-            {description}
-          </p>
-        </CardContent>
-      </Card>
-    </motion.div>
   );
 }

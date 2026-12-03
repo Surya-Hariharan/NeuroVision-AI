@@ -3,6 +3,7 @@
 import base64
 import gzip
 import io
+import json
 import logging
 import os
 from functools import lru_cache
@@ -14,6 +15,7 @@ import numpy as np
 import torch
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
+from src.app.studies import save_study, study_label
 from src.data.acquisition import load_calibration
 from src.lesion import (
     PREPROCESSING, SEQUENCES, input_checks, lesion_gradcam, measurements, original_orientation, predict_study,
@@ -70,6 +72,36 @@ def lesion_status():
             "held_out_evaluation_available": (checkpoint.parent / "metrics.json").is_file()}
 
 
+@router.get("/model")
+def lesion_model():
+    """What is loaded for analysis. Safe to call before a checkpoint exists."""
+    info = {"architecture": ARCHITECTURE, "preprocessing": PREPROCESSING, "sequences": list(SEQUENCES),
+            "device": "GPU" if torch.cuda.is_available() else "CPU", "epoch": None, "planes": None}
+    if checkpoint.is_file():
+        try:
+            _, _, settings = load_model(checkpoint, checkpoint.stat().st_mtime_ns)
+            info.update(epoch=settings["epoch"], planes=list(settings["planes"]))
+        except (RuntimeError, ValueError, OSError, KeyError):
+            logger.exception("The checkpoint could not be loaded")
+    return info
+
+
+@router.get("/metrics")
+def lesion_metrics():
+    """Training history and, after evaluation, held-out results of the loaded run. No patient data."""
+    def read(name):
+        path = checkpoint.parent / name
+        try:
+            return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+        except (OSError, ValueError):
+            return None  # The trainer may be rewriting the file.
+
+    metrics = read("metrics.json")
+    return {"history": read("history.json") or [],
+            "evaluation": {"selected_epoch": metrics["selected_epoch"], "test": metrics["test"]["regions"],
+                           "test_patients": metrics["test"]["patients"]} if metrics else None}
+
+
 @router.post("/analyze")
 def analyze_lesion(
     flair: UploadFile = File(...),
@@ -108,12 +140,18 @@ def analyze_lesion(
             heatmap = np.zeros(mask.shape, dtype=np.uint8)
             heatmap[center] = np.rint(cam * 255).astype(np.uint8)
             cam_overlay = encode_overlay(original_orientation(heatmap, reference).copy(), reference)
-        return {"epoch": settings["epoch"], "planes": list(settings["planes"]),
+        result = {"epoch": settings["epoch"], "planes": list(settings["planes"]),
                 "input_checks": checks, "plane_disagreement": disagreement, "measurements": dimensions,
                 "mask_nifti_gzip_base64": encode_overlay(stored_mask, reference),
                 "gradcam_nifti_gzip_base64": cam_overlay,
                 "gradcam_axial_index": center if cam_overlay else None,
                 "held_out_evaluation_available": (checkpoint.parent / "metrics.json").is_file()}
+        try:
+            result["study_id"] = save_study(study_label(flair.filename), result)
+        except OSError:
+            logger.exception("The analysis could not be added to the history")
+            result["study_id"] = None
+        return result
     except HTTPException:
         raise
     except (RuntimeError, ValueError, OSError) as error:
