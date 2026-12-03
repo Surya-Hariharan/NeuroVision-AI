@@ -64,7 +64,10 @@ def calibrate_case(raw, row, sequence):
     return rows
 
 
-def calibrate(manifest="artifacts/dataset_split/patients.csv", raw="data/raw/brats2021", workers=6):
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def calibrate(manifest=ROOT / "artifacts/dataset_split/patients.csv", raw=ROOT / "data/raw/brats2021", workers=6):
     """Run all four steps. Returns the calibration and the per-patient acquisition table."""
     torch.set_num_threads(2)
     raw = Path(raw)

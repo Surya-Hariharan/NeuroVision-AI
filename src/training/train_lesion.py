@@ -25,6 +25,7 @@ from src.models.lesion_segmenter import ARCHITECTURE, RADIMAGENET_SHA256, Lesion
 from src.training.augmentation import PLANE_WEIGHTS, build_batch
 
 
+ROOT = Path(__file__).resolve().parents[2]
 SLICES_PER_DRAW = 4
 DRAWS_PER_PATIENT = 3
 TUMOR_FRACTION = 2 / 3
@@ -33,10 +34,10 @@ ET_THRESHOLDS = (0, 50, 100, 200, 300, 500, 750, 1000)
 
 @dataclass
 class TrainingSettings:
-    output: str = "results/radimagenet_lesion"
-    weights: str = "artifacts/pretrained/radimagenet-resnet50.pt"
-    manifest: str = "artifacts/dataset_split/patients.csv"
-    raw: str = "data/raw/brats2021"
+    output: str = str(ROOT / "results/radimagenet_lesion")
+    weights: str = str(ROOT / "artifacts/pretrained/radimagenet-resnet50.pt")
+    manifest: str = str(ROOT / "artifacts/dataset_split/patients.csv")
+    raw: str = str(ROOT / "data/raw/brats2021")
     cache: str = str(default_cache())
     epochs: int = 30
     batch_size: int = 16            # slices per step: 4 slices from each of 4 patients
