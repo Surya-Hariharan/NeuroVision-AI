@@ -291,7 +291,7 @@ def train(settings):
         optimizer.load_state_dict(state["optimizer"])
         schedule.load_state_dict(state["schedule"])
         scaler.load_state_dict(state["scaler"])
-        generator.set_state(state["generator"])
+        generator.set_state(state["generator"].cpu())  # the RNG state must be a CPU tensor
         best, history, start = state["best"], state["history"], state["epoch"] + 1
 
     print(f"{torch.cuda.get_device_name()} | {len(train_rows)} training patients | {steps} steps per epoch | "
