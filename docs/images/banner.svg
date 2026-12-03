@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="NeuroVision AI: see the tumor, measure it, question it">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b0e1c"/>
+      <stop offset="0.55" stop-color="#131b45"/>
+      <stop offset="1" stop-color="#2038a8"/>
+    </linearGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#a8bcff"/>
+    </linearGradient>
+    <radialGradient id="teal"><stop offset="0" stop-color="#31caca" stop-opacity="0.55"/><stop offset="1" stop-color="#31caca" stop-opacity="0"/></radialGradient>
+    <radialGradient id="gold"><stop offset="0" stop-color="#efb13d" stop-opacity="0.5"/><stop offset="1" stop-color="#efb13d" stop-opacity="0"/></radialGradient>
+    <clipPath id="frame"><rect width="1200" height="360" rx="22"/></clipPath>
+  </defs>
+  <style>
+    .wave { animation: glide 14s ease-in-out infinite alternate; }
+    .w2 { animation-duration: 19s; animation-delay: -6s; }
+    .w3 { animation-duration: 25s; animation-delay: -11s; }
+    .orb { animation: float 11s ease-in-out infinite alternate; }
+    .o2 { animation-duration: 15s; animation-delay: -7s; }
+    .ring { animation: breathe 5s ease-in-out infinite alternate; transform-origin: 975px 165px; }
+    .scan { animation: sweep 5s ease-in-out infinite alternate; }
+    @keyframes glide { from { transform: translateX(-110px); } to { transform: translateX(0); } }
+    @keyframes float { from { transform: translate(0, -18px); } to { transform: translate(34px, 24px); } }
+    @keyframes breathe { from { transform: scale(0.96); } to { transform: scale(1.04); } }
+    @keyframes sweep { from { transform: translateY(-78px); } to { transform: translateY(78px); } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+    text { font-family: 'Schibsted Grotesk', 'Segoe UI', Helvetica, Arial, sans-serif; }
+  </style>
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="360" fill="url(#sky)"/>
+    <circle class="orb" cx="1040" cy="60" r="240" fill="url(#teal)"/>
+    <circle class="orb o2" cx="760" cy="340" r="210" fill="url(#gold)"/>
+    <path class="wave" fill="#2747d6" fill-opacity="0.35" d="M0 285 C150 240 300 325 470 290 S780 225 960 278 S1230 320 1330 270 V360 H0 Z"/>
+    <path class="wave w2" fill="#5f97ff" fill-opacity="0.22" d="M0 310 C180 345 320 258 520 296 S820 350 1010 304 S1240 260 1330 300 V360 H0 Z"/>
+    <path class="wave w3" fill="#8aa2ff" fill-opacity="0.16" d="M0 332 C200 295 380 352 600 326 S950 296 1330 336 V360 H0 Z"/>
+
+    <!-- A stylized slice: brain outline with the three predicted tissues. -->
+    <g class="ring">
+      <ellipse cx="975" cy="165" rx="104" ry="126" fill="#0b0e1c" fill-opacity="0.55" stroke="#a8bcff" stroke-opacity="0.55" stroke-width="2"/>
+      <path d="M975 45 C960 100 992 135 975 168 S962 245 975 287" fill="none" stroke="#a8bcff" stroke-opacity="0.35" stroke-width="2"/>
+      <path d="M915 108 C942 78 978 106 962 138 C984 170 950 205 920 188 C888 196 878 148 902 134 C894 120 902 112 915 108 Z" fill="#5f97ff" fill-opacity="0.85"/>
+      <ellipse cx="928" cy="145" rx="25" ry="29" fill="#efb13d"/>
+      <ellipse cx="930" cy="147" rx="12" ry="15" fill="#31caca"/>
+    </g>
+    <rect class="scan" x="850" y="164" width="250" height="2" rx="1" fill="#ffffff" fill-opacity="0.7"/>
+
+    <text x="70" y="128" font-size="66" font-weight="700" letter-spacing="-1.5" fill="url(#title)">NeuroVision AI</text>
+    <text x="72" y="178" font-size="27" font-weight="500" fill="#e8ecff">See the tumor. Measure it. Question it.</text>
+    <text x="72" y="214" font-size="18" fill="#aab6e0">Glioma segmentation on brain MRI, with a review workspace in your browser</text>
+    <g font-size="15" fill="#e8ecff">
+      <circle cx="79" cy="251" r="7" fill="#efb13d"/><text x="94" y="256">Enhancing</text>
+      <circle cx="204" cy="251" r="7" fill="#31caca"/><text x="219" y="256">Core</text>
+      <circle cx="289" cy="251" r="7" fill="#5f97ff"/><text x="304" y="256">Edema</text>
+    </g>
+  </g>
+</svg>
