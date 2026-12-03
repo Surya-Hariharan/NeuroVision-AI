@@ -73,7 +73,7 @@ position come from the reference mask, which does not exist when the model is us
   inference the three planes' probabilities are averaged. When the planes disagree more than on 95% of
   validation studies, the app shows a warning.
 - **Position and acquisition:** every training draw tilts, rolls and shifts the head in 3D by up to
-  ±15° and ±10 mm, and simulates thick slices of 2–7 mm along a random axis on some sequences. It also
+  ±15° and ±10 mm, and simulates thick slices of 2–8 mm along a random axis on some sequences. It also
   adds bias field, gamma and noise.
 - **Training:** cross-entropy plus soft Dice on the three tumor regions. Mixed-precision AdamW (encoder
   5e-5, decoder 5e-4) with warmup and cosine decay. Batches mix patients, and patients with no enhancing

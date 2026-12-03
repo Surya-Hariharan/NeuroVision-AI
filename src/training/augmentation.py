@@ -27,7 +27,7 @@ SHIFT_MM = 10              # along each axis
 SCALE = (0.9, 1.1)
 UNCHANGED_P = 0.2          # keep the geometry apart from the mirror
 THICK_P = 0.5              # per sequence
-THICKNESS_MM = (2.0, 7.0)
+THICKNESS_MM = (2.0, 8.0)          # covers about 99% of the scans measured in notebook 1
 BIAS_P, GAMMA_P, NOISE_P = 0.5, 0.3, 0.3
 
 
