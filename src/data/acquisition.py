@@ -70,7 +70,8 @@ def estimate_thickness(ratio, axis, calibration):
     """Invert the calibrated median ratio-to-thickness curve for one axis."""
     curve = calibration["curves"][AXES[axis]]
     thickness = np.asarray(calibration["thickness_mm"], dtype=float)
-    ratios = np.asarray(curve, dtype=float)
+    # np.interp needs a monotonic curve; guard against small upward steps in the fitted medians.
+    ratios = np.minimum.accumulate(np.asarray(curve, dtype=float))
     # The median ratio falls as thickness grows; np.interp needs increasing x.
     return float(np.interp(ratio, ratios[::-1], thickness[::-1]))
 
@@ -90,6 +91,8 @@ def acquisition_profile(volumes, calibration=None):
             thickness = estimate_thickness(ratio, axis, calibration)
             profile["thickness_mm"] = round(thickness, 2)
             profile["thick"] = thickness >= calibration["thick_threshold_mm"]
+            # Blurrier than the thickest simulated scan: the estimate above is only a lower bound.
+            profile["beyond_calibration"] = ratio < calibration["curves"][AXES[axis]][-1]
         profiles.append(profile)
     return profiles
 

@@ -26,7 +26,8 @@ from src.data.build_lesion_cache import load_raw_case
 from src.lesion import SEQUENCES, orientation_metrics
 
 
-THICKNESS_GRID = (1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 7.0)
+# Reaches well past the thickest scans in the cohort, so estimates do not pile up at the upper end.
+THICKNESS_GRID = (1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0, 12.0)
 SHARP_PER_SEQUENCE = 6
 RULE_PASS, RULE_REJECT = 0.99, 0.95
 

@@ -211,11 +211,13 @@ def input_checks(volumes, calibration):
     profiles = acquisition_profile(volumes, calibration)
     for name, profile in zip(SEQUENCES, profiles):
         limit = calibration["training_max_thickness_mm"][name]
-        outside = profile["thickness_mm"] > limit
+        beyond = profile["beyond_calibration"]
+        outside = beyond or profile["thickness_mm"] > limit
         plane = profile["axis"].replace("_", "-")
         checks.append({"check": f"{name}_acquisition", "status": "warning" if outside else "ok",
                        "detail": (f"Blurriest along {plane}, about {profile['thickness_mm']:.1f} mm slices."
-                                  + (f" Thicker than 99% of training ({limit:.1f} mm)." if outside else ""))})
+                                  + (" Blurrier than the calibrated range." if beyond else
+                                     f" Thicker than 99% of training ({limit:.1f} mm)." if outside else ""))})
     return checks, profiles
 
 
