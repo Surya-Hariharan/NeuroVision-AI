@@ -49,7 +49,7 @@ export default function History() {
           {studies?.map((study) => {
             const warnings = study.input_checks.filter((item) => item.status === "warning");
             return (
-              <li key={study.id} className="panel p-5">
+              <li key={study.id} className="panel panel-glide p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="break-words font-bold">{study.label}</h2>

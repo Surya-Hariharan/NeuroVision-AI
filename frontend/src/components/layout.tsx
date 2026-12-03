@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
+import { motion } from "framer-motion";
 import { Link, useLocation } from "wouter";
+import { Backdrop, EASE } from "@/components/motion";
 import type { ModelStatus } from "@/features/lesion";
 
 const STATUS: Record<ModelStatus, string> = {
@@ -31,15 +33,18 @@ type Props = { children: React.ReactNode; status?: ModelStatus; onRefresh?: () =
 export function Layout({ children, status, onRefresh, fill = false }: Props) {
   const [location] = useLocation();
   const current = location === "/lesion-review" ? "/review" : location === "/about" ? "/model" : location;
+  useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, [location]);
   return (
-    <div className={`flex min-h-screen flex-col ${fill ? "xl:h-screen" : ""}`}>
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b bg-card px-4 sm:gap-8 sm:px-6">
+    <div className={`relative isolate flex min-h-screen flex-col ${fill ? "xl:h-screen" : ""}`}>
+      {!fill && <Backdrop />}
+      <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b bg-card/70 px-4 backdrop-blur-lg sm:gap-8 sm:px-6">
         <Link href="/" className="font-bold tracking-tight max-[420px]:sr-only">NeuroVision</Link>
         <nav aria-label="Pages" className="flex h-full gap-1 sm:gap-2">
           {PAGES.map(({ href, label }) => (
             <Link key={href} href={href} aria-current={current === href ? "page" : undefined}
-              className="flex items-center border-b-2 border-transparent px-2 text-sm text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground">
+              className="relative flex items-center px-2 text-sm text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground">
               {label}
+              {current === href && <motion.span layoutId="page-marker" aria-hidden className="absolute inset-x-0 -bottom-px h-0.5 bg-primary" transition={{ type: "spring", stiffness: 380, damping: 32 }} />}
             </Link>
           ))}
         </nav>
@@ -54,7 +59,7 @@ export function Layout({ children, status, onRefresh, fill = false }: Props) {
           <ThemeToggle />
         </div>
       </header>
-      <main className="flex min-h-0 flex-1 flex-col">{children}</main>
+      <motion.main initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, ease: EASE }} className="flex min-h-0 flex-1 flex-col">{children}</motion.main>
     </div>
   );
 }

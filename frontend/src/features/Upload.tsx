@@ -66,7 +66,7 @@ export function Upload({ files, unmatched, problems, over, busy, reason, error, 
         {SEQUENCES.map(({ key, label, hint }) => {
           const file = files[key];
           return (
-            <li key={key} data-slot={key} className={`panel flex min-h-[120px] flex-col justify-between gap-3 p-4 transition-colors ${over === key ? "!border-primary !bg-primary/10" : ""}`}>
+            <li key={key} data-slot={key} className={`panel panel-glide flex min-h-[120px] flex-col justify-between gap-3 p-4 ${over === key ? "!border-primary !bg-primary/10" : ""}`}>
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h2 className="font-bold">{label}</h2>

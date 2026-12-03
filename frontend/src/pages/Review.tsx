@@ -1,6 +1,7 @@
 import { DragEvent, useCallback, useEffect, useState } from "react";
 import LatticeLoader, { LatticeLoaderProps } from "@/components/lattice-loader/LatticeLoader";
 import { Layout } from "@/components/layout";
+import { Segments } from "@/components/segments";
 import { Findings } from "@/features/Findings";
 import { analyzeStudy, assignFiles, fetchSamples, fetchStatus, loadSample, ModelStatus, Result, Sample, Sequence, SEQUENCES, StudyFiles, TissueLabel } from "@/features/lesion";
 import { Target, Upload } from "@/features/Upload";
@@ -19,20 +20,6 @@ function problemWith(file: File) {
   if (!/\.nii(\.gz)?$/i.test(file.name)) return `${file.name} was not added. Use a .nii or .nii.gz file.`;
   if (file.size > MAX_BYTES) return `${file.name} was not added. It is larger than 40 MB.`;
   return "";
-}
-
-function Segments<T extends string>({ label, value, options, onChange }: {
-  label: string; value: T; onChange: (value: T) => void;
-  options: readonly { key: T; label: string; disabled?: boolean }[];
-}) {
-  return (
-    <div role="group" aria-label={label} className="segments">
-      {options.map((option) => (
-        <button key={option.key} type="button" aria-pressed={value === option.key} disabled={option.disabled}
-          onClick={() => onChange(option.key)} className="segment">{option.label}</button>
-      ))}
-    </div>
-  );
 }
 
 type Phase = "idle" | "working" | "done" | "error";
