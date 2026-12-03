@@ -10,7 +10,11 @@ import pandas as pd
 from tqdm.auto import tqdm
 
 from src.data.build_brats_index import SEQUENCES
-from src.flair import AFFINE, VOLUME_SHAPE
+
+
+# Every prepared BraTS 2021 file uses this grid: 240 x 240 x 155 voxels of 1 mm, stored LPS.
+VOLUME_SHAPE = (240, 240, 155)
+AFFINE = np.array([[-1, 0, 0, 0], [0, -1, 0, 239], [0, 0, 1, 0], [0, 0, 0, 1]])
 
 
 def audit_volumes(raw: Path, patients: pd.DataFrame) -> pd.DataFrame:
@@ -63,32 +67,6 @@ def audit_volumes(raw: Path, patients: pd.DataFrame) -> pd.DataFrame:
     with ThreadPoolExecutor(max_workers=6) as pool:
         cases = pool.map(audit_case, patients.itertuples(index=False))
         return pd.DataFrame(row for case in cases for row in case)
-
-
-def load_plane_indexes(index: Path, patients: pd.DataFrame) -> pd.DataFrame:
-    """Check every indexed slice and reconstruct each mask volume in all three planes."""
-    blocks = []
-    for partition in ("train", "validation", "test"):
-        expected = patients.loc[patients.partition.eq(partition)].set_index("patient_id")
-        for plane, axis in (("axial", 2), ("coronal", 1), ("sagittal", 0)):
-            slices = pd.read_csv(index / partition / f"{plane}.csv.gz")
-            keys = ["patient_id", "slice_index_zero_based"]
-            if (
-                not slices.partition.eq(partition).all()
-                or not slices.stored_axis.eq(axis).all()
-                or set(slices.patient_id) != set(expected.index)
-                or slices.duplicated(keys).any()
-                or not slices.slice_index_zero_based.between(0, VOLUME_SHAPE[axis] - 1).all()
-                or not slices.groupby("patient_id").size().eq(VOLUME_SHAPE[axis]).all()
-                or not slices.mask_area_mm2.ge(0).all()
-                or not slices.mask_area_mm2.eq(slices.mask_voxels).all()
-            ):
-                raise ValueError(f"Invalid slice index: {partition}/{plane}.")
-            reconstructed = slices.groupby("patient_id").mask_area_mm2.sum().reindex(expected.index)
-            if not np.allclose(reconstructed, expected.whole_mask_mm3):
-                raise ValueError(f"Mask volume mismatch: {partition}/{plane}.")
-            blocks.append(slices.assign(plane=plane))
-    return pd.concat(blocks, ignore_index=True)
 
 
 MASK_MISMATCH_LIMIT = 0.01

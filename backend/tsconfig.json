@@ -1,8 +1,0 @@
-{
-  "compilerOptions": {
-    "checkJs": false,
-    "allowJs": false
-  },
-  "include": [],
-  "exclude": ["**/*"]
-}

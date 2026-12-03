@@ -18,8 +18,13 @@ type Measurement = {
   volume_ml: number;
   extent_mm: { left_right: number; anterior_posterior: number; inferior_superior: number } | null;
 };
+type InputCheck = { check: string; status: "ok" | "warning"; detail: string };
 type Result = {
   epoch: number;
+  recipe: string | null;
+  planes: string[];
+  input_checks: InputCheck[];
+  plane_disagreement: number | null;
   measurements: Record<keyof typeof regions, Measurement>;
   mask_nifti_gzip_base64: string;
   gradcam_nifti_gzip_base64: string | null;
@@ -121,7 +126,7 @@ export default function LesionReview() {
     setLayer("mri");
     setError("");
     try {
-      const response = await fetch(`${config.flairApiBaseUrl}/lesion/analyze`, { method: "POST", body: form });
+      const response = await fetch(`${config.apiBaseUrl}/lesion/analyze`, { method: "POST", body: form });
       const data = await response.json();
       if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "MRI analysis failed.");
       setResult(data as Result);
@@ -180,10 +185,28 @@ export default function LesionReview() {
             {layer === "heatmap" && <p className="p-3 text-sm">Grad-CAM++ explains the whole-tumor score on axial slice {(result?.gradcam_axial_index ?? 0) + 1}, where the predicted region is largest.</p>}
           </section>
         )}
+        {result && result.input_checks.length > 0 && (
+          <section className="space-y-2 rounded-xl border p-4" aria-labelledby="input-checks">
+            <h2 id="input-checks" className="text-lg font-semibold">Input checks</h2>
+            <p className="text-sm text-muted-foreground">
+              Warnings mark studies unlike the training data. The model still runs; review its output with more care.
+            </p>
+            <ul className="space-y-1 text-sm">
+              {result.input_checks.map((item) => (
+                <li key={item.check} className="flex gap-2">
+                  <span className={item.status === "warning" ? "font-semibold text-amber-600" : "text-emerald-700"}>
+                    {item.status === "warning" ? "Warning" : "OK"}
+                  </span>
+                  <span><span className="font-medium">{item.check.replace(/_/g, " ")}:</span> {item.detail}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {result && (
           <section className="space-y-3 rounded-xl border p-4">
             <h2 className="text-lg font-semibold">Predicted lesion measurements</h2>
-            <p className="text-sm text-muted-foreground">Measurements span the full predicted region, including any disconnected foci. Checkpoint epoch {result.epoch}. {result.held_out_evaluation_available ? "Held-out research evaluation is available." : "Held-out evaluation is pending."}</p>
+            <p className="text-sm text-muted-foreground">Measurements span the full predicted region, including any disconnected foci. Checkpoint epoch {result.epoch}, {result.planes.join(", ")} {result.planes.length > 1 ? "planes fused" : "plane"}. {result.held_out_evaluation_available ? "Held-out research evaluation is available." : "Held-out evaluation is pending."}</p>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="border-b"><tr>

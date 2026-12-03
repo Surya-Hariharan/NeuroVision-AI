@@ -1,21 +1,5 @@
-/**
- * Frontend Configuration
- */
-
-const getApiBaseUrl = (): string => {
-  // Use environment variable if available, otherwise default to localhost:5000
-  return import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
-};
-
+/** Frontend configuration. */
 export const config = {
-  apiBaseUrl: getApiBaseUrl(),
-  flairApiBaseUrl: import.meta.env.VITE_FLAIR_API_BASE_URL || import.meta.env.VITE_API_BASE_URL || "http://localhost:8000",
-
-  // API endpoints
-  api: {
-    predict: `${getApiBaseUrl()}/api/predict`,
-    history: `${getApiBaseUrl()}/api/predictions/history`,
-    statistics: `${getApiBaseUrl()}/api/predictions/statistics`,
-    health: `${getApiBaseUrl()}/api/health`,
-  }
+  // FastAPI server that runs the lesion model.
+  apiBaseUrl: import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000",
 };

@@ -1,14 +1,14 @@
-"""Cache preprocessed BraTS studies so training reads single slices instead of whole volumes.
+"""Cache preprocessed BraTS studies so training reads compact brain boxes instead of NIfTI files.
 
-Each case stores the tight brain bounding box of the normalized sequences as float16
-(Z, 4, H, W), so one three-slice stack is contiguous on disk, plus its uint8 labels.
-Preprocessing is the same `prepare_study` used at serving.
+Each patient gets three files in the cache folder:
+  <id>_image.npy  float16 (Z, 4, Y, X), the normalized sequences inside the brain bounding box
+  <id>_label.npy  uint8 (Z, Y, X), labels 0-3 inside the same box
+  <id>.json       the box, the cube origin, and per viewing plane the cube slices with tumor or other brain
+Intensity preprocessing is the same `prepare_study` used by the web app.
 
-The default location is outside the repository so a synced folder does not upload it.
+The default folder is outside the repository (about 37 GB) so a synced folder does not upload it.
 """
 
-import argparse
-import csv
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
@@ -19,8 +19,10 @@ import numpy as np
 import torch
 from tqdm.auto import tqdm
 
-from src.lesion import (CROP_SHAPE, PREPROCESSING, SEQUENCES, crop_origin, prepare_labels,
-                        prepare_study)
+from src.lesion import CUBE, INTENSITY, SEQUENCES, cube_origin, prepare_labels, prepare_study
+
+
+PLANE_AXIS = {"axial": 0, "coronal": 1, "sagittal": 2}
 
 
 def default_cache():
@@ -44,36 +46,28 @@ def cache_case(raw, row, folder):
     foreground = volumes.ne(0).any(0)
     box = []
     for axis in range(3):
-        occupied = foreground.any(dim=tuple(i for i in (2, 1, 0) if i != axis)).nonzero().flatten()
-        box.append((int(occupied[0]), int(occupied[-1]) + 1))
-    origin = crop_origin(volumes)
-    for axis, (start, size) in enumerate(zip(origin, CROP_SHAPE), 1):
-        if box[axis][0] < start or box[axis][1] > start + size:
-            raise ValueError(f"{row['patient_id']}: brain exceeds the {CROP_SHAPE} crop")
+        occupied = foreground.any(dim=tuple(i for i in range(3) if i != axis)).nonzero().flatten()
+        box.append([int(occupied[0]), int(occupied[-1]) + 1])
     index = tuple(slice(*bounds) for bounds in box)
-    images = volumes[(slice(None), *index)].permute(1, 0, 2, 3).numpy().astype(np.float16)
     target = labels[index].numpy()
     if int(np.count_nonzero(target)) != int(labels.count_nonzero()):
         raise ValueError(f"{row['patient_id']}: label voxels outside the brain bounding box")
-    for suffix, array in (("image", images), ("label", target)):
-        temporary = folder / f"{row['patient_id']}_{suffix}.tmp"
-        with temporary.open("wb") as stream:
-            np.save(stream, np.ascontiguousarray(array))
-        temporary.replace(folder / f"{row['patient_id']}_{suffix}.npy")
-    tumor = labels.flatten(1).any(1)
-    brain = foreground.flatten(1).any(1)
-    clipped = {}
-    enhancing = labels == 3
-    if enhancing.any():
-        for position, name in enumerate(SEQUENCES):
-            values = volumes[position]
-            clipped[name] = float((values[enhancing] >= values.max() - 1e-6).float().mean())
-    meta = {"preprocessing": PREPROCESSING, "box": box, "origin": origin,
-            "tumor_slices": tumor.nonzero().flatten().tolist(),
-            "other_slices": (brain & ~tumor).nonzero().flatten().tolist(),
-            "enhancing_clipped_fraction": clipped}
+    origin = cube_origin(foreground)
+    planes = {}
+    for plane, axis in PLANE_AXIS.items():
+        others = tuple(a for a in range(3) if a != axis)
+        offset = box[axis][0] - origin[axis]
+        tumor = np.flatnonzero(target.any(axis=others)) + offset
+        brain = np.flatnonzero(foreground[index].numpy().any(axis=others)) + offset
+        if brain.min() < 0 or brain.max() >= CUBE:
+            raise ValueError(f"{row['patient_id']}: brain exceeds the {CUBE} mm cube")
+        planes[plane] = {"tumor": tumor.tolist(), "other": np.setdiff1d(brain, tumor).tolist()}
+    images = volumes[(slice(None), *index)].permute(1, 0, 2, 3).numpy().astype(np.float16)
+    np.save(folder / f"{row['patient_id']}_image.npy", np.ascontiguousarray(images))
+    np.save(folder / f"{row['patient_id']}_label.npy", np.ascontiguousarray(target))
+    meta = {"preprocessing": INTENSITY, "box": box, "cube_origin": list(origin), "planes": planes}
+    # Written last, so a case only counts as cached once all its files exist.
     (folder / f"{row['patient_id']}.json").write_text(json.dumps(meta), encoding="utf-8")
-    return meta
 
 
 def read_meta(folder, patient_id):
@@ -81,32 +75,19 @@ def read_meta(folder, patient_id):
     if not path.is_file():
         return None
     meta = json.loads(path.read_text(encoding="utf-8"))
-    return meta if meta.get("preprocessing") == PREPROCESSING else None
+    return meta if meta.get("preprocessing") == INTENSITY and "planes" in meta else None
 
 
-def read_stack(folder, patient_id, meta, center):
-    """One cropped (12, H, W) input and (H, W) label, matching `slice_batch` on the crop."""
-    images = np.load(Path(folder) / f"{patient_id}_image.npy", mmap_mode="r")
-    labels = np.load(Path(folder) / f"{patient_id}_label.npy", mmap_mode="r")
-    (z0, z1), (y0, y1), (x0, x1) = meta["box"]
-    top, left = y0 - meta["origin"][0], x0 - meta["origin"][1]
-    stack = np.zeros((3, 4, *CROP_SHAPE), dtype=np.float32)
-    target = np.zeros(CROP_SHAPE, dtype=np.uint8)
-    for position, z in enumerate((center - 1, center, center + 1)):
-        z = min(max(z, 0), 154)
-        if z0 <= z < z1:
-            stack[position, :, top:top + y1 - y0, left:left + x1 - x0] = images[z - z0]
-    if z0 <= center < z1:
-        target[top:top + y1 - y0, left:left + x1 - x0] = labels[center - z0]
-    # (slice, sequence) to the model's sequence-major channel order.
-    return torch.from_numpy(stack.transpose(1, 0, 2, 3).reshape(12, *CROP_SHAPE).copy()), torch.from_numpy(target)
+def read_box(folder, patient_id):
+    """Cached (Z, 4, Y, X) float16 image box and (Z, Y, X) uint8 label box."""
+    return (np.load(Path(folder) / f"{patient_id}_image.npy"),
+            np.load(Path(folder) / f"{patient_id}_label.npy"))
 
 
 def read_case(folder, patient_id):
     """Rebuild full-grid volumes and labels from the cache."""
     meta = read_meta(folder, patient_id)
-    images = np.load(Path(folder) / f"{patient_id}_image.npy")
-    labels = np.load(Path(folder) / f"{patient_id}_label.npy")
+    images, labels = read_box(folder, patient_id)
     index = tuple(slice(*bounds) for bounds in meta["box"])
     volumes = torch.zeros(4, 155, 240, 240)
     volumes[(slice(None), *index)] = torch.from_numpy(images.astype(np.float32)).permute(1, 0, 2, 3)
@@ -116,36 +97,13 @@ def read_case(folder, patient_id):
 
 
 def build(raw, rows, folder, workers=6):
+    """Cache every listed patient that is missing or out of date. Returns the cache folder."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     pending = [row for row in rows if read_meta(folder, row["patient_id"]) is None]
-    print(f"Cache {folder} | {len(rows) - len(pending)} ready | {len(pending)} to build", flush=True)
+    print(f"Cache {folder}: {len(rows) - len(pending)} ready, {len(pending)} to build")
     if pending:
         with ThreadPoolExecutor(workers) as pool:
-            list(tqdm(pool.map(lambda row: cache_case(raw, row, folder), pending),
-                      total=len(pending), desc="Caching studies", unit="study", mininterval=5))
+            list(tqdm(pool.map(lambda row: cache_case(raw, row, folder), pending), total=len(pending),
+                      desc="Caching studies", unit="study"))
     return folder
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest", default="artifacts/dataset_split/patients.csv")
-    parser.add_argument("--raw", default="data/raw/brats2021")
-    parser.add_argument("--cache", default=str(default_cache()))
-    parser.add_argument("--workers", type=int, default=6)
-    args = parser.parse_args()
-    torch.set_num_threads(1)
-    with open(args.manifest, newline="", encoding="utf-8") as stream:
-        rows = list(csv.DictReader(stream))
-    folder = build(args.raw, rows, args.cache, args.workers)
-    metas = [read_meta(folder, row["patient_id"]) for row in rows]
-    size = sum(path.stat().st_size for path in folder.iterdir()) / 1e9
-    print(f"{len(metas)} studies cached, {size:.1f} GB")
-    for name in SEQUENCES:
-        values = [meta["enhancing_clipped_fraction"][name] for meta in metas if meta["enhancing_clipped_fraction"]]
-        print(f"Enhancing tumor at the {name} upper clip: mean {np.mean(values):.4f}, "
-              f"cases above 10%: {sum(value > 0.10 for value in values)}")
-
-
-if __name__ == "__main__":
-    main()

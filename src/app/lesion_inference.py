@@ -14,8 +14,10 @@ import numpy as np
 import torch
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
+from src.data.acquisition import load_calibration
 from src.lesion import (
-    PREPROCESSING, SEQUENCES, lesion_gradcam, measurements, original_orientation, predict_mask, prepare_study,
+    PREPROCESSING, SEQUENCES, input_checks, lesion_gradcam, measurements, original_orientation, predict_study,
+    prepare_study,
 )
 from src.models.lesion_segmenter import ARCHITECTURE, RADIMAGENET_SHA256, LesionSegmenter
 
@@ -33,10 +35,13 @@ def load_model(path, modified_ns):
     state = torch.load(path, weights_only=True, map_location="cpu")
     if (state.get("radimagenet_sha256") != RADIMAGENET_SHA256 or not state.get("epoch")
             or state.get("architecture") != ARCHITECTURE or state.get("preprocessing") != PREPROCESSING):
-        raise ValueError(f"Expected a trained {ARCHITECTURE} checkpoint with {PREPROCESSING}. Retrain with src.training.train_lesion.")
+        raise ValueError(f"Expected a trained {ARCHITECTURE} checkpoint with {PREPROCESSING}. Retrain in notebook 02.")
     model = LesionSegmenter()
     model.load_state_dict(state["state_dict"], strict=True)
-    return model.to(device).eval(), device, state["epoch"], state.get("et_min_voxels", 0)
+    settings = {"epoch": state["epoch"], "planes": tuple(state["planes"]),
+                "et_min_voxels": state.get("et_min_voxels", 0),
+                "disagreement_warning": state.get("disagreement_warning")}
+    return model.to(device).eval(), device, settings
 
 
 def read_image(upload):
@@ -83,8 +88,15 @@ def analyze_lesion(
         except (ValueError, OSError, EOFError, np.linalg.LinAlgError, nib.filebasedimages.ImageFileError,
                 nib.spatialimages.HeaderDataError, nib.orientations.OrientationError) as error:
             raise HTTPException(422, f"Invalid MRI study. {error}") from error
-        model, device, epoch, et_min_voxels = load_model(checkpoint, checkpoint.stat().st_mtime_ns)
-        mask = predict_mask(model, volumes, device, batch_size=8, et_min_voxels=et_min_voxels)
+        model, device, settings = load_model(checkpoint, checkpoint.stat().st_mtime_ns)
+        checks, _ = input_checks(volumes, load_calibration())
+        mask, details = predict_study(model, volumes, device, settings["planes"], 16, settings["et_min_voxels"])
+        disagreement = details["plane_disagreement"]
+        if disagreement is not None and settings["disagreement_warning"] is not None:
+            high = disagreement > settings["disagreement_warning"]
+            checks.append({"check": "plane_agreement", "status": "warning" if high else "ok",
+                           "detail": f"Whole-tumor masks from the three viewing planes differ by {disagreement:.1%}."
+                           + (" Higher than 95% of validation studies; review the mask carefully." if high else "")})
         reference = images["flair"]
         stored_mask = original_orientation(mask, reference).copy()
         dimensions = measurements(stored_mask, reference.affine)
@@ -96,7 +108,8 @@ def analyze_lesion(
             heatmap = np.zeros(mask.shape, dtype=np.uint8)
             heatmap[center] = np.rint(cam * 255).astype(np.uint8)
             cam_overlay = encode_overlay(original_orientation(heatmap, reference).copy(), reference)
-        return {"epoch": epoch, "measurements": dimensions,
+        return {"epoch": settings["epoch"], "planes": list(settings["planes"]),
+                "input_checks": checks, "plane_disagreement": disagreement, "measurements": dimensions,
                 "mask_nifti_gzip_base64": encode_overlay(stored_mask, reference),
                 "gradcam_nifti_gzip_base64": cam_overlay,
                 "gradcam_axial_index": center if cam_overlay else None,
