@@ -43,24 +43,30 @@ curl.exe --fail --location "https://huggingface.co/Lab-Rasool/RadImageNet/resolv
 
 ### Run the web app
 
-| API (repository root) | Viewer (`frontend` folder) |
-| --- | --- |
-| `python -m uvicorn src.app.main:app --host 127.0.0.1 --port 8000` | `npm ci`, then `npm run dev -- --host 127.0.0.1` |
+From the repository root, in the same Python environment:
 
-Open <http://127.0.0.1:5173/>. The app has a home page, the scan review, a history of analyses and a model
-page. API documentation is at <http://127.0.0.1:8000/docs>.
+```powershell
+python run.py
+```
+
+This builds the website and serves it with the API at <http://127.0.0.1:8000/>. While changing code, use
+`python run.py --dev` and open <http://127.0.0.1:5173/>; both parts reload on their own.
+
+The app has a home page, the scan review, a searchable history of analyses and a model page. API
+documentation is at <http://127.0.0.1:8000/api/docs>.
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /lesion/status` | Whether a trained checkpoint and a held-out evaluation exist |
-| `GET /lesion/model` | Architecture, hardware and loaded epoch |
-| `GET /lesion/metrics` | Training history and held-out results |
-| `POST /lesion/analyze` | Segment one study (`flair`, `t1`, `t1ce`, `t2`) |
-| `GET /studies`, `DELETE /studies/{id}` | History of measurements, kept in `results/studies/`; no images |
-| `GET /samples`, `GET /samples/{id}/{sequence}` | A few local test patients, to try the app |
+| `GET /api/health` | Server, checkpoint, calibration and history state |
+| `GET /api/lesion/status`, `/model`, `/metrics` | Checkpoint availability, loaded model, training and test results |
+| `POST /api/lesion/analyze` | Segment one study (`flair`, `t1`, `t1ce`, `t2`) |
+| `GET /api/studies` | History, newest first (`search`, `limit`, `offset`) |
+| `GET`, `PATCH`, `DELETE /api/studies/{id}` | Read, rename or annotate, and delete one analysis |
+| `GET /api/samples`, `/api/samples/{id}/{sequence}` | A few local test patients, to try the app |
 
- Set `LESION_MODEL_PATH` to load a checkpoint from another
-folder.
+The history is a SQLite file, `results/neurovision.db`, holding measurements and notes but no images.
+Settings can be changed with `LESION_MODEL_PATH`, `LESION_HISTORY_DB`, `LESION_SAMPLE_ROOT` and
+`ALLOWED_HOSTS`. The server has no sign-in, so it listens only on this computer.
 
 ## Data
 
@@ -117,5 +123,6 @@ skull-stripped.
 | [src/data/acquisition.py](src/data/acquisition.py) · [calibrate_acquisition.py](src/data/calibrate_acquisition.py) | Acquisition estimate and its calibration |
 | [src/data/build_lesion_cache.py](src/data/build_lesion_cache.py) | Preprocessed training cache |
 | [src/data/brats_eda.py](src/data/brats_eda.py) · [build_brats_index.py](src/data/build_brats_index.py) | Data audit and patient manifest |
-| [src/app](src/app) | FastAPI endpoints: analysis, history, sample studies |
+| [run.py](run.py) | Starts the web app |
+| [src/app](src/app) | API: settings, response shapes, analysis, history database, samples, health |
 | [frontend/src/pages](frontend/src/pages) · [features](frontend/src/features) | Home, upload and review (NiiVue viewer, findings), history and model pages, in light and dark themes |

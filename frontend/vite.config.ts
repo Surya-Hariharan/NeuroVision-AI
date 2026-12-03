@@ -18,6 +18,8 @@ export default defineConfig({
     emptyOutDir: true,
   },
   server: {
+    // The API runs on port 8000; the browser only ever talks to this address.
+    proxy: { "/api": { target: "http://127.0.0.1:8000", changeOrigin: true } },
     fs: {
       strict: true,
       deny: ["**/.*"],

@@ -81,6 +81,8 @@ export async function fetchStatus(): Promise<ModelStatus> {
   }
 }
 
+const UNREACHABLE = "The analysis server did not respond. Start it with python run.py and try again.";
+
 export async function analyzeStudy(files: StudyFiles): Promise<Result> {
   const form = new FormData();
   for (const { key } of SEQUENCES) form.append(key, files[key]!);
@@ -88,9 +90,10 @@ export async function analyzeStudy(files: StudyFiles): Promise<Result> {
   try {
     response = await fetch(`${config.apiBaseUrl}/lesion/analyze`, { method: "POST", body: form });
   } catch {
-    throw new Error(`The analysis server at ${config.apiBaseUrl} did not respond. Start it and try again.`);
+    throw new Error(UNREACHABLE);
   }
   const data = await response.json().catch(() => null);
+  if (!data && response.status >= 500) throw new Error(UNREACHABLE);
   if (!response.ok || !data) {
     throw new Error(typeof data?.detail === "string" ? data.detail : `Analysis failed (HTTP ${response.status}).`);
   }
@@ -134,18 +137,19 @@ export type RunMetrics = {
   } | null;
 };
 
-export async function fetchMetrics(): Promise<RunMetrics> {
-  const response = await fetch(`${config.apiBaseUrl}/lesion/metrics`);
-  if (!response.ok) throw new Error(`The server answered ${response.status}.`);
-  return response.json();
-}
+export const fetchMetrics = () => json<RunMetrics>("/lesion/metrics");
 
 export type ModelInfo = {
   architecture: string; preprocessing: string; sequences: string[];
   device: string; epoch: number | null; planes: string[] | null;
 };
 export type Study = Pick<Result, "epoch" | "measurements" | "input_checks" | "plane_disagreement"> & {
-  id: string; created: string; label: string;
+  id: string; created: string; label: string; note: string;
+};
+export type StudyPage = { total: number; items: Study[] };
+export type Health = {
+  status: "ok"; checkpoint_available: boolean; calibration_available: boolean;
+  studies_stored: number; samples_available: number;
 };
 export type Sample = { id: string; files: Record<Sequence, string> };
 
@@ -154,16 +158,24 @@ async function request(path: string, init?: RequestInit) {
   try {
     response = await fetch(`${config.apiBaseUrl}${path}`, init);
   } catch {
-    throw new Error(`The analysis server at ${config.apiBaseUrl} did not respond. Start it and try again.`);
+    throw new Error(UNREACHABLE);
   }
-  if (!response.ok) throw new Error(`The server answered ${response.status}. Restart it if it was already running.`);
-  return response;
+  if (response.ok) return response;
+  const data = await response.json().catch(() => null);
+  if (typeof data?.detail === "string") throw new Error(data.detail);
+  throw new Error(response.status >= 500 ? UNREACHABLE : `The server answered ${response.status}.`);
 }
 
-export const fetchModelInfo = (): Promise<ModelInfo> => request("/lesion/model").then((r) => r.json());
-export const fetchStudies = (): Promise<Study[]> => request("/studies").then((r) => r.json());
+const json = <T,>(path: string, init?: RequestInit): Promise<T> => request(path, init).then((r) => r.json());
+
+export const fetchHealth = () => json<Health>("/health");
+export const fetchModelInfo = () => json<ModelInfo>("/lesion/model");
+export const fetchSamples = () => json<Sample[]>("/samples");
+export const fetchStudies = (search: string, offset: number) =>
+  json<StudyPage>(`/studies?${new URLSearchParams({ search, offset: String(offset) })}`);
+export const updateStudy = (id: string, changes: { label?: string; note?: string }) =>
+  json<Study>(`/studies/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(changes) });
 export const deleteStudy = (id: string) => request(`/studies/${id}`, { method: "DELETE" });
-export const fetchSamples = (): Promise<Sample[]> => request("/samples").then((r) => r.json());
 
 /** Download the four files of a sample study, ready to use like uploaded files. */
 export async function loadSample(sample: Sample): Promise<StudyFiles> {

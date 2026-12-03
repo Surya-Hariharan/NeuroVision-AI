@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import LatticeLoader from "@/components/lattice-loader/LatticeLoader";
 import { Layout } from "@/components/layout";
 import { LineChart } from "@/features/Charts";
-import { fetchMetrics, fetchModelInfo, fetchStatus, ModelInfo, ModelStatus, REGIONS, RunMetrics } from "@/features/lesion";
+import { fetchHealth, fetchMetrics, fetchModelInfo, fetchStatus, Health, ModelInfo, ModelStatus, REGIONS, RunMetrics } from "@/features/lesion";
 
 const COLORS = { whole_tumor: "rgb(95 151 255)", tumor_core: "rgb(49 202 202)", enhancing_tumor: "rgb(239 177 61)" } as const;
 
@@ -18,12 +18,14 @@ export default function Model() {
   const [metrics, setMetrics] = useState<RunMetrics | null>(null);
   const [failed, setFailed] = useState("");
   const [info, setInfo] = useState<ModelInfo | null>(null);
+  const [health, setHealth] = useState<Health | null>(null);
 
   const load = useCallback(() => {
     setStatus("checking");
     setFailed("");
     void fetchStatus().then(setStatus);
     fetchModelInfo().then(setInfo).catch(() => setInfo(null));
+    fetchHealth().then(setHealth).catch(() => setHealth(null));
     fetchMetrics().then(setMetrics).catch(() => setFailed("Training results could not be loaded. Start the analysis server, or restart it if it was already running, then check the server again."));
   }, []);
   useEffect(load, [load]);
@@ -96,7 +98,8 @@ export default function Model() {
             <h2 className="font-bold">Running on this server</h2>
             <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
               {[["Loaded checkpoint", info.epoch ? `Epoch ${info.epoch}` : "None"], ["Hardware", info.device],
-                ["Viewing planes", info.planes?.join(", ") ?? "Not loaded"], ["Architecture", info.architecture]].map(([term, value]) => (
+                ["Viewing planes", info.planes?.join(", ") ?? "Not loaded"], ["Architecture", info.architecture],
+                ...(health ? [["Input checks", health.calibration_available ? "Calibrated" : "Not calibrated. Run notebook 1."], ["Analyses in history", String(health.studies_stored)]] : [])].map(([term, value]) => (
                 <div key={term}><dt className="text-[13px] text-muted-foreground">{term}</dt><dd className="break-words">{value}</dd></div>
               ))}
             </dl>

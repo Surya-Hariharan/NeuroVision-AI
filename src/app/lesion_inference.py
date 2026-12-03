@@ -5,9 +5,8 @@ import gzip
 import io
 import json
 import logging
-import os
+import sqlite3
 from functools import lru_cache
-from pathlib import Path
 from threading import Lock
 
 import nibabel as nib
@@ -15,7 +14,9 @@ import numpy as np
 import torch
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
-from src.app.studies import save_study, study_label
+from src.app import config
+from src.app.database import add_study, study_label
+from src.app.schemas import Analysis, Metrics, ModelInfo, ModelStatus
 from src.data.acquisition import load_calibration
 from src.lesion import (
     PREPROCESSING, SEQUENCES, input_checks, lesion_gradcam, measurements, original_orientation, predict_study,
@@ -25,9 +26,9 @@ from src.models.lesion_segmenter import ARCHITECTURE, RADIMAGENET_SHA256, Lesion
 
 
 router = APIRouter(prefix="/lesion", tags=["MRI lesion research"])
-checkpoint = Path(os.getenv("LESION_MODEL_PATH", "results/radimagenet_lesion/best.pt"))
+checkpoint = config.CHECKPOINT
 inference_lock = Lock()
-max_bytes = 40 * 1024 * 1024
+max_bytes = config.MAX_UPLOAD_BYTES
 logger = logging.getLogger(__name__)
 
 
@@ -66,13 +67,13 @@ def encode_overlay(data, reference):
     return base64.b64encode(gzip.compress(image.to_bytes(), compresslevel=2)).decode("ascii")
 
 
-@router.get("/status")
+@router.get("/status", response_model=ModelStatus)
 def lesion_status():
     return {"checkpoint_available": checkpoint.is_file(),
             "held_out_evaluation_available": (checkpoint.parent / "metrics.json").is_file()}
 
 
-@router.get("/model")
+@router.get("/model", response_model=ModelInfo)
 def lesion_model():
     """What is loaded for analysis. Safe to call before a checkpoint exists."""
     info = {"architecture": ARCHITECTURE, "preprocessing": PREPROCESSING, "sequences": list(SEQUENCES),
@@ -86,7 +87,7 @@ def lesion_model():
     return info
 
 
-@router.get("/metrics")
+@router.get("/metrics", response_model=Metrics)
 def lesion_metrics():
     """Training history and, after evaluation, held-out results of the loaded run. No patient data."""
     def read(name):
@@ -102,7 +103,7 @@ def lesion_metrics():
                            "test_patients": metrics["test"]["patients"]} if metrics else None}
 
 
-@router.post("/analyze")
+@router.post("/analyze", response_model=Analysis)
 def analyze_lesion(
     flair: UploadFile = File(...),
     t1: UploadFile = File(...),
@@ -118,7 +119,8 @@ def analyze_lesion(
             images = dict(zip(SEQUENCES, map(read_image, (flair, t1, t1ce, t2))))
             volumes, _ = prepare_study(images)
         except (ValueError, OSError, EOFError, np.linalg.LinAlgError, nib.filebasedimages.ImageFileError,
-                nib.spatialimages.HeaderDataError, nib.orientations.OrientationError) as error:
+                nib.spatialimages.HeaderDataError, nib.orientations.OrientationError,
+                nib.wrapstruct.WrapStructError) as error:
             raise HTTPException(422, f"Invalid MRI study. {error}") from error
         model, device, settings = load_model(checkpoint, checkpoint.stat().st_mtime_ns)
         checks, _ = input_checks(volumes, load_calibration())
@@ -147,8 +149,8 @@ def analyze_lesion(
                 "gradcam_axial_index": center if cam_overlay else None,
                 "held_out_evaluation_available": (checkpoint.parent / "metrics.json").is_file()}
         try:
-            result["study_id"] = save_study(study_label(flair.filename), result)
-        except OSError:
+            result["study_id"] = add_study(study_label(flair.filename), result)
+        except (OSError, sqlite3.Error):
             logger.exception("The analysis could not be added to the history")
             result["study_id"] = None
         return result
