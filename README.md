@@ -1,128 +1,158 @@
 # NeuroVision AI
 
-**Glioma segmentation on brain MRI for research review**
+**Glioma segmentation on brain MRI, with a web app for research review**
 
-Upload four prepared MRI sequences of one study (FLAIR, T1, T1 post-contrast and T2). NeuroVision segments
-the whole tumor, tumor core and enhancing tumor, reports each region's volume and extent, and shows a
-Grad-CAM++ heatmap in a three-plane MRI viewer.
+NeuroVision takes four MRI sequences of one study (FLAIR, T1, T1 post-contrast and T2), segments the
+tumor into three tissues, reports the volume and extent of each tumor region, warns when a study looks
+unlike the training data, and shows the result on a three-plane viewer with a Grad-CAM++ heatmap.
 
 > [!IMPORTANT]
-> Research use only. The model is trained on BraTS 2021 glioma studies, so it has not been tested on
-> tumor-free scans or on data from other hospitals. It needs external and clinical validation before any
-> patient use.
+> **Research use only.** The model is trained on BraTS 2021 glioma studies. It has not been tested on
+> tumor-free scans or on data from outside that collection, it cannot rule out a tumor, and it needs
+> external and clinical validation before any patient use.
 
-## Workflow
+## Documentation
 
-Everything is run from the notebooks, in order. Use a Python 3.11 environment with CUDA-enabled PyTorch
-(the notebooks assume a kernel called **torch-gpu**).
-
-| Notebook | What it does |
+| Document | What it explains |
 | --- | --- |
-| [1. Data exploration](notebooks/01_data_exploration.ipynb) | Checks the cohort, split, masks and image quality; measures how each scan was acquired; writes the calibration the app uses for input checks |
-| [2. Training](notebooks/02_lesion_training.ipynb) | Trains the model with epoch and batch progress bars, plots learning curves, evaluates held-out patients, reports results per group |
-| [3. Inference](notebooks/03_lesion_inference.ipynb) | Loads the saved model, segments a test patient, and checks the web API returns the same mask |
+| [Dataset](docs/dataset.md) | BraTS 2021, the patient split, labels, quality audit and how the scans were acquired |
+| [Architecture](docs/architecture.md) | Preprocessing, network, augmentation, training, evaluation, inference and input checks |
+| [Codebase](docs/codebase.md) | What every folder and file does, how data moves through them, and how to change things |
+| [Web app and API](docs/api.md) | Running the app, every endpoint, settings, storage and security |
 
-The trained model is saved as `results/radimagenet_lesion/best.pt`, which the web app loads.
+## Status
 
-### One-time setup
+| | |
+| --- | --- |
+| Data pipeline, training, evaluation and web app | Implemented |
+| Training run | 2 of 30 epochs completed |
+| Held-out test evaluation | **Not yet run** |
+
+Best checkpoint so far (epoch 2), scored on a fixed set of 64 **validation** patients:
+
+| Region | Dice |
+| --- | --- |
+| Whole tumor | 0.908 |
+| Tumor core | 0.811 |
+| Enhancing tumor | 0.799 |
+
+These numbers choose the checkpoint, so they are optimistic and are not a test result. The 188 test
+patients are scored only by notebook 2's evaluation step, after training finishes.
+
+## Requirements
+
+- Python 3.11 with a CUDA build of [PyTorch](https://pytorch.org/get-started/locally/). Developed on
+  Windows 11 with an NVIDIA RTX 4060 Laptop GPU (8 GB). Training needs a CUDA GPU; analysis also runs on a CPU,
+  more slowly.
+- Node.js 20.19+ or 22.12+, for the website.
+- About 40 GB of free disk for the training cache, in addition to the dataset.
+
+## Setup
 
 ```powershell
+conda create -n torch-gpu python=3.11
 conda activate torch-gpu
+# Install CUDA-enabled torch and torchvision from pytorch.org first, then:
 python -m pip install -r requirements.txt
+python -m ipykernel install --user --name torch-gpu --display-name torch-gpu
+```
 
-# BraTS 2021 Task 1 training cases go in data/raw/brats2021/<case>/.
-# Build the patient manifest with the project's fixed train/validation/test split:
+**Data.** Download the labeled BraTS 2021 Task 1 training cases and place each case folder in
+`data/raw/brats2021/<case>/`. Then build the patient manifest with the project's fixed split, which is
+stored in the git history:
+
+```powershell
 $assignments = Join-Path $env:TEMP 'neurovision-brats2021-assignments.json'
 git show 2bf995f:data/splits.json | Set-Content -LiteralPath $assignments -Encoding utf8
-python src/data/build_brats_index.py --assignments $assignments
+python -m src.data.build_brats_index --assignments $assignments
+```
 
-# Pinned RadImageNet ResNet50 encoder weights (the trainer checks the SHA-256):
+**Encoder weights.** Download the pinned RadImageNet ResNet50 (the trainer verifies its SHA-256):
+
+```powershell
 New-Item -ItemType Directory -Force artifacts/pretrained | Out-Null
 curl.exe --fail --location "https://huggingface.co/Lab-Rasool/RadImageNet/resolve/1c94f2700886f822c953989255e039352fba6c56/ResNet50.pt" --output artifacts/pretrained/radimagenet-resnet50.pt
 ```
 
-### Run the web app
+## Train the model
 
-From the repository root, in the same Python environment:
+Everything about the model is run from the notebooks, in order, with the **torch-gpu** kernel.
+
+| Notebook | What it does |
+| --- | --- |
+| [1. Data exploration](notebooks/01_data_exploration.ipynb) | Audits the cohort, split, masks and image quality; measures how each scan was acquired; writes the calibration used for input checks (about 10 minutes for that part) |
+| [2. Training](notebooks/02_lesion_training.ipynb) | Builds the cache (about 37 GB), trains with progress bars, plots curves, evaluates held-out patients and reports results per group |
+| [3. Inference](notebooks/03_lesion_inference.ipynb) | Loads the saved model, segments a test patient and checks that the API returns the same mask |
+
+The trained model is saved as `results/radimagenet_lesion/best.pt`. To continue an interrupted run, set
+`resume=True` in notebook 2. On Windows each data-loading worker reserves about 2.6 GB of virtual memory;
+if training stalls, close other heavy programs or lower `workers` to 1.
+
+## Run the web app
+
+From the repository root:
 
 ```powershell
-python run.py
+python run.py          # builds the website and serves it with the API
 ```
 
-This builds the website and serves it with the API at <http://127.0.0.1:8000/>. While changing code, use
-`python run.py --dev` and open <http://127.0.0.1:5173/>; both parts reload on their own.
+Open <http://127.0.0.1:8000/>. While changing code, use `python run.py --dev` and open
+<http://127.0.0.1:5173/>. The app works without a trained model for previewing scans.
 
-The app has a home page, the scan review, a searchable history of analyses and a model page. API
-documentation is at <http://127.0.0.1:8000/api/docs>.
-
-| Endpoint | Purpose |
+| Page | What you do there |
 | --- | --- |
-| `GET /api/health` | Server, checkpoint, calibration and history state |
-| `GET /api/lesion/status`, `/model`, `/metrics` | Checkpoint availability, loaded model, training and test results |
-| `POST /api/lesion/analyze` | Segment one study (`flair`, `t1`, `t1ce`, `t2`) |
-| `GET /api/studies` | History, newest first (`search`, `limit`, `offset`) |
-| `GET`, `PATCH`, `DELETE /api/studies/{id}` | Read, rename or annotate, and delete one analysis |
-| `GET /api/samples`, `/api/samples/{id}/{sequence}` | A few local test patients, to try the app |
+| Home | Learn what the tool does and open a sample study |
+| Review | Upload four volumes, preview them, analyze, inspect the tumor and heatmap, download mask and measurements |
+| History | Search, rename, annotate, export and delete past analyses |
+| Model | See validation or test scores, training curves and what the server has loaded |
 
-The history is a SQLite file, `results/neurovision.db`, holding measurements and notes but no images.
-Settings can be changed with `LESION_MODEL_PATH`, `LESION_HISTORY_DB`, `LESION_SAMPLE_ROOT` and
-`ALLOWED_HOSTS`. The server has no sign-in, so it listens only on this computer.
+**Accepted input:** four co-registered, skull-stripped NIfTI volumes of 240 × 240 × 155 voxels at 1 mm
+(the BraTS grid), in any stored orientation, each under 40 MiB. Raw DICOM or unprocessed scans must first be
+converted, co-registered, resampled to that grid and skull-stripped.
 
-## Data
+## Repository layout
 
-1,251 labeled BraTS 2021 patients, split by patient into 875 train, 188 validation and 188 test. Each
-study is stored on the same 240 × 240 × 155 grid at 1 mm, but the original scans were not acquired the
-same way. Most patients have at least one sequence that is blurred along one axis, from thick slices or
-acquisition in another plane, and which axis differs by sequence. Notebook 1 measures this for every
-scan and checks that these groups are balanced across the split.
+```
+run.py              starts the web app
+src/lesion.py       preprocessing, geometry, prediction, checks, measurements, Grad-CAM++
+src/models/         the segmentation network
+src/training/       augmentation, training and evaluation
+src/data/           patient manifest, audit, acquisition calibration, training cache
+src/app/            FastAPI backend
+frontend/           React and TypeScript website
+notebooks/          the three notebooks above
+configs/            saved acquisition calibration
+docs/               documentation
+```
 
-The split is not divided by position, orientation or acquisition. Those properties are used to sample
-rare cases more often and to report results per group, but never as model inputs. Tumor size and
-position come from the reference mask, which does not exist when the model is used.
+`data/`, `artifacts/` and `results/` hold the dataset, weights, manifests, checkpoints and analysis
+history. They are not stored in git.
 
-## Model
+## Limitations
 
-- **Input:** for one slice, the slice and its two neighbors from all four sequences (12 channels, 224 × 224
-  at 1 mm). Each sequence is z-scored over the brain and clipped above at its 99.95th percentile.
-- **Network:** pinned [RadImageNet](https://github.com/BMEII-AI/RadImageNet) ResNet50 encoder with
-  frozen BatchNorm statistics, behind a learned 1×1 input adapter. A U-Net decoder adds skip connections
-  down to full resolution, with deep supervision during training.
-- **Planes:** trained on axial, coronal and sagittal slices of a 224 mm cube centered on the brain. At
-  inference the three planes' probabilities are averaged. When the planes disagree more than on 95% of
-  validation studies, the app shows a warning.
-- **Position and acquisition:** every training draw tilts, rolls and shifts the head in 3D by up to
-  ±15° and ±10 mm, and simulates thick slices of 2–8 mm along a random axis on some sequences. It also
-  adds bias field, gamma and noise.
-- **Training:** cross-entropy plus soft Dice on the three tumor regions. Mixed-precision AdamW (encoder
-  5e-5, decoder 5e-4) with warmup and cosine decay. Batches mix patients, and patients with no enhancing
-  tumor or the smallest tumors are drawn twice. The best epoch is chosen on 64 validation patients.
-- **Evaluation:** Dice, HD95, volume and extent errors, false positives, and Dice per group (tumor size,
-  enhancement, side, file type, acquisition type). Validation chooses the postprocessing; the test set is
-  scored once.
+- One source collection (BraTS 2021). The split separates patients, not hospitals, so it does not show how the
+  model performs at an unseen site.
+- Only glioma studies. There are no healthy or other-disease scans.
+- Only prepared input on the BraTS grid.
+- The header check catches swapped front-back and left-right axes, but not upside-down, front-back flipped or
+  mirrored headers.
+- Grad-CAM++ is a rough explanation of one axial slice, not a tumor outline or a measure of confidence.
+- Volumes and extents come from the predicted mask and are not clinical measurements.
 
-## Input checks in the app
+## References
 
-The app accepts prepared NIfTI only: four co-registered, skull-stripped 1 mm volumes, in any stored
-orientation. It warns, without blocking, when:
-- a sequence looks thicker-sliced than the training data;
-- the brain volume suggests the study is not skull-stripped;
-- the header orientation looks wrong, using checks that notebook 1 validated;
-- the three planes disagree.
+- Baid U. et al. *The RSNA-ASNR-MICCAI BraTS 2021 Benchmark on Brain Tumor Segmentation and Radiogenomic
+  Classification.* [arXiv:2107.02314](https://arxiv.org/abs/2107.02314), 2021.
+- Menze B.H. et al. *The Multimodal Brain Tumor Image Segmentation Benchmark (BRATS).* IEEE Transactions on
+  Medical Imaging, 2015.
+- Bakas S. et al. *Advancing The Cancer Genome Atlas glioma MRI collections with expert segmentation labels
+  and radiomic features.* Scientific Data, 2017.
+- Mei X. et al. *RadImageNet: An Open Radiologic Deep Learning Research Dataset for Effective Transfer
+  Learning.* Radiology: Artificial Intelligence, 2022. [Repository](https://github.com/BMEII-AI/RadImageNet).
+- Chattopadhay A. et al. *Grad-CAM++: Generalized Gradient-Based Visual Explanations for Deep Convolutional
+  Networks.* WACV, 2018.
 
-Raw DICOM or unprocessed scans must first be converted, co-registered, resampled to 1 mm and
-skull-stripped.
+## License
 
-## Source map
-
-| File | Responsibility |
-| --- | --- |
-| [src/lesion.py](src/lesion.py) | Shared preprocessing, plane geometry, prediction, input checks, measurements, Grad-CAM++ |
-| [src/models/lesion_segmenter.py](src/models/lesion_segmenter.py) | RadImageNet ResNet50 U-Net |
-| [src/training/train_lesion.py](src/training/train_lesion.py) | Training loop, evaluation and metrics |
-| [src/training/augmentation.py](src/training/augmentation.py) | 3D position and acquisition augmentation |
-| [src/data/acquisition.py](src/data/acquisition.py) · [calibrate_acquisition.py](src/data/calibrate_acquisition.py) | Acquisition estimate and its calibration |
-| [src/data/build_lesion_cache.py](src/data/build_lesion_cache.py) | Preprocessed training cache |
-| [src/data/brats_eda.py](src/data/brats_eda.py) · [build_brats_index.py](src/data/build_brats_index.py) | Data audit and patient manifest |
-| [run.py](run.py) | Starts the web app |
-| [src/app](src/app) | API: settings, response shapes, analysis, history database, samples, health |
-| [frontend/src/pages](frontend/src/pages) · [features](frontend/src/features) | Home, upload and review (NiiVue viewer, findings), history and model pages, in light and dark themes |
+The code is under the [MIT License](LICENSE). The BraTS data and RadImageNet weights have their own terms,
+which you must follow separately. Two interface components come from [React Bits](https://reactbits.dev).
