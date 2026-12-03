@@ -10,6 +10,24 @@ Run the dataset audit and slice-position baseline before training. Record the re
 
 The FLAIR workflow reads explicit patient partitions, scores a separate held-out test set, and uses the same volume preprocessing at inference time. [Training](../src/training/flair_trainer.py) · [Preprocessing](../src/flair.py) · [Inference](../src/app/flair_inference.py)
 
+## Implemented lesion segmentation and data audit
+
+The lesion workflow is a 2.5D RadImageNet ResNet50 U-Net on four sequences. Its settings are in the [README](../README.md#mri-lesion-review) and supersede the 3D design below, which remains a research option.
+
+Voxel-level audit of all 1,251 local patients ([notebook 01](../notebooks/01_data_exploration.ipynb)):
+
+| Finding | Consequence |
+| --- | --- |
+| One LPS orientation, 240 × 240 × 155, 1 mm | No orientation categories and no per-plane models |
+| No exact duplicate T1 volumes or masks | No leakage found by this test |
+| 192 float32 and 1,059 int16 patients, spread over all partitions | Likely two source pipelines; reported as a group |
+| Foreground intensity scale differs by orders of magnitude | Per-volume, per-sequence normalization |
+| A ±5 SD clip removed over 10% of enhancing-tumor voxels in 197 (FLAIR) and 131 (T1ce) patients | Replaced by a 99.95th percentile upper clip |
+| 22 patients with brain masks differing by over 1% between FLAIR and another sequence | Flagged for visual review and reported as a group |
+| No enhancing tumor in 26 train, 2 validation and 5 test patients | Rare-group sampling; the validation estimate for this group is weak |
+
+Tumor size, position and source are used to sample and report, never as model inputs. Hospital-site analysis needs the TCIA mapping file.
+
 ## 1. Freeze the patient partitions
 
 | Experiment | Train | Validation | Test | Purpose |

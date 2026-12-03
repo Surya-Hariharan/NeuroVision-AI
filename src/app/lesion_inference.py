@@ -15,7 +15,7 @@ import torch
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from src.lesion import (
-    SEQUENCES, lesion_gradcam, measurements, original_orientation, predict_mask, prepare_study,
+    PREPROCESSING, SEQUENCES, lesion_gradcam, measurements, original_orientation, predict_mask, prepare_study,
 )
 from src.models.lesion_segmenter import ARCHITECTURE, RADIMAGENET_SHA256, LesionSegmenter
 
@@ -32,11 +32,11 @@ def load_model(path, modified_ns):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     state = torch.load(path, weights_only=True, map_location="cpu")
     if (state.get("radimagenet_sha256") != RADIMAGENET_SHA256 or not state.get("epoch")
-            or state.get("architecture") != ARCHITECTURE):
-        raise ValueError(f"Expected a trained {ARCHITECTURE} lesion checkpoint. Retrain with src.training.train_lesion.")
+            or state.get("architecture") != ARCHITECTURE or state.get("preprocessing") != PREPROCESSING):
+        raise ValueError(f"Expected a trained {ARCHITECTURE} checkpoint with {PREPROCESSING}. Retrain with src.training.train_lesion.")
     model = LesionSegmenter()
     model.load_state_dict(state["state_dict"], strict=True)
-    return model.to(device).eval(), device, state["epoch"]
+    return model.to(device).eval(), device, state["epoch"], state.get("et_min_voxels", 0)
 
 
 def read_image(upload):
@@ -83,8 +83,8 @@ def analyze_lesion(
         except (ValueError, OSError, EOFError, np.linalg.LinAlgError, nib.filebasedimages.ImageFileError,
                 nib.spatialimages.HeaderDataError, nib.orientations.OrientationError) as error:
             raise HTTPException(422, f"Invalid MRI study. {error}") from error
-        model, device, epoch = load_model(checkpoint, checkpoint.stat().st_mtime_ns)
-        mask = predict_mask(model, volumes, device, batch_size=8)
+        model, device, epoch, et_min_voxels = load_model(checkpoint, checkpoint.stat().st_mtime_ns)
+        mask = predict_mask(model, volumes, device, batch_size=8, et_min_voxels=et_min_voxels)
         reference = images["flair"]
         stored_mask = original_orientation(mask, reference).copy()
         dimensions = measurements(stored_mask, reference.affine)

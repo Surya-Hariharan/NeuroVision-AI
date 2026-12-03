@@ -7,6 +7,7 @@ from pathlib import Path
 import nibabel as nib
 import numpy as np
 import pandas as pd
+from tqdm.auto import tqdm
 
 from src.data.build_brats_index import SEQUENCES
 from src.flair import AFFINE, VOLUME_SHAPE
@@ -88,3 +89,57 @@ def load_plane_indexes(index: Path, patients: pd.DataFrame) -> pd.DataFrame:
                 raise ValueError(f"Mask volume mismatch: {partition}/{plane}.")
             blocks.append(slices.assign(plane=plane))
     return pd.concat(blocks, ignore_index=True)
+
+
+MASK_MISMATCH_LIMIT = 0.01
+WEAK_ENHANCEMENT_GAIN = 0.2
+WEAK_FLAIR_CONTRAST = 0.3
+
+
+def audit_cases(raw: Path, patients: pd.DataFrame, workers: int = 8) -> pd.DataFrame:
+    """Voxel-level quality flags and reporting groups per patient. Never used as model inputs."""
+
+    def audit_case(patient):
+        volumes = {name: np.asarray(nib.load(raw / getattr(patient, name)).dataobj, dtype=np.float32)
+                   for name in ("flair", "t1", "t1ce", "t2")}
+        image = nib.load(raw / patient.seg)
+        mask = np.asarray(image.dataobj).astype(np.uint8)
+        whole, enhancing = mask > 0, mask == 4
+        brain = volumes["flair"] != 0
+        mismatch = max(float((brain ^ (volumes[name] != 0)).sum() / brain.sum()) for name in ("t1", "t1ce", "t2"))
+
+        def standardized(name):
+            values = volumes[name]
+            foreground = values[values != 0]
+            return (values - foreground.mean()) / foreground.std()
+
+        reference = brain & ~whole
+        flair = standardized("flair")
+        contrast = float(flair[whole].mean() - flair[reference].mean())
+        gain = np.nan
+        if enhancing.sum() > 50:
+            t1, t1ce = standardized("t1"), standardized("t1ce")
+            gain = float((t1ce[enhancing].mean() - t1ce[reference].mean())
+                         - (t1[enhancing].mean() - t1[reference].mean()))
+        # Stored LPS grid: the first voxel index increases toward the patient's left.
+        occupied = np.flatnonzero(brain.any(axis=(1, 2)))
+        left = float((np.nonzero(whole)[0] > (occupied[0] + occupied[-1]) / 2).mean())
+        flags = [name for name, active in (
+            ("mask_mismatch", mismatch > MASK_MISMATCH_LIMIT),
+            ("weak_enhancement_on_t1ce", gain < WEAK_ENHANCEMENT_GAIN),
+            ("weak_flair_contrast", contrast < WEAK_FLAIR_CONTRAST),
+        ) if active]
+        return {
+            "patient_id": patient.patient_id, "partition": patient.partition,
+            "file_type": nib.load(raw / patient.flair).get_data_dtype().name,
+            "whole_ml": whole.sum() / 1000, "core_ml": np.isin(mask, (1, 4)).sum() / 1000,
+            "enhancing_ml": enhancing.sum() / 1000,
+            "side": "left" if left > 0.9 else "right" if left < 0.1 else "crosses_midline",
+            "mask_mismatch": "yes" if mismatch > MASK_MISMATCH_LIMIT else "no",
+            "mask_mismatch_fraction": round(mismatch, 4), "flair_tumor_contrast": round(contrast, 3),
+            "t1ce_enhancement_gain": round(gain, 3), "flags": ";".join(flags),
+        }
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        records = pool.map(audit_case, patients.itertuples(index=False))
+        return pd.DataFrame(tqdm(records, total=len(patients), desc="Auditing cases", unit="case"))

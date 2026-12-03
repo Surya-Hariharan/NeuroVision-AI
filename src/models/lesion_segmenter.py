@@ -96,10 +96,11 @@ class LesionSegmenter(nn.Module):
         stage3 = self.encoder[6](stage2)
         features = self.encoder[7](stage3)
         decoded = self.decode4(self.bridge(features), stage3)
-        decoded = self.decode3(decoded, stage2)
-        quarter = self.decode2(decoded, stage1)
+        eighth = self.decode3(decoded, stage2)
+        quarter = self.decode2(eighth, stage1)
         half = self.decode1(quarter, stem)
         logits = self.head(self.decode0(half, self.input_skip(inputs)))
         if deep_supervision:
             return logits, [head(level) for head, level in zip(self.aux_heads, (quarter, half))]
-        return (logits, features) if return_features else logits
+        # Explanations target the 1/8 decoder stage: class-specific and four times finer than the encoder output.
+        return (logits, eighth) if return_features else logits

@@ -10,8 +10,11 @@ from torch.nn import functional as F
 
 SEQUENCES = ("flair", "t1", "t1ce", "t2")
 REGIONS = {"whole_tumor": (1, 2, 3), "tumor_core": (1, 3), "enhancing_tumor": (3,)}
-IMAGE_SIZE = 192
 BRATS_SHAPE = (240, 240, 155)
+# Native 1 mm in-plane crop as (front-back, left-right). Every BraTS 2021 brain fits.
+CROP_SHAPE = (224, 192)
+UPPER_PERCENTILE = 99.95
+PREPROCESSING = "brats2021-4seq-zscore-p9995-crop224x192-v3"
 
 
 def validate_grid(image):
@@ -40,7 +43,9 @@ def prepare_study(images):
         brain = values[foreground]
         if not brain.size or brain.std() <= 1e-6:
             raise ValueError("Each MRI sequence must contain a nonconstant foreground.")
-        values[foreground] = np.clip((brain - brain.mean()) / brain.std(), -5, 5)
+        normalized = (brain - brain.mean()) / brain.std()
+        # Only the extreme upper tail is clipped: tumor signal on FLAIR and T1ce often exceeds 5 SD.
+        values[foreground] = np.clip(normalized, -5, np.percentile(normalized, UPPER_PERCENTILE))
         # NIfTI (X, Y, Z) to model (Z, Y, X).
         volumes.append(torch.from_numpy(values.transpose(2, 1, 0).copy()))
     return torch.stack(volumes), canonical[0]
@@ -58,25 +63,53 @@ def prepare_labels(image, reference):
     return torch.from_numpy(labels)
 
 
+def crop_origin(volumes):
+    """Top-left corner of the in-plane crop, centered on the brain of a (4, Z, Y, X) study."""
+    plane = volumes.ne(0).any(0).any(0)
+    origin = []
+    for axis, size in enumerate(CROP_SHAPE):
+        occupied = plane.any(1 - axis).nonzero().flatten()
+        length = plane.shape[axis]
+        center = (int(occupied[0]) + int(occupied[-1]) + 1) // 2 if len(occupied) else length // 2
+        origin.append(min(max(center - size // 2, 0), length - size))
+    return tuple(origin)
+
+
+def crop_plane(array, origin):
+    """Crop the last two axes of a tensor or array."""
+    (top, left), (height, width) = origin, CROP_SHAPE
+    return array[..., top:top + height, left:left + width]
+
+
 def slice_batch(volumes, centers):
+    """Stack each center slice with its two neighbors: (4, Z, H, W) to (N, 12, H, W)."""
     indices = (torch.as_tensor(centers)[:, None] + torch.arange(-1, 2)).clamp(0, volumes.shape[1] - 1)
-    slices = volumes[:, indices].permute(1, 0, 2, 3, 4).flatten(1, 2)
-    return F.interpolate(slices, size=(IMAGE_SIZE, IMAGE_SIZE), mode="bilinear", align_corners=False)
+    return volumes[:, indices].permute(1, 0, 2, 3, 4).flatten(1, 2)
+
+
+def remove_small_enhancement(mask, min_voxels):
+    """Relabel an implausibly small enhancing region as nonenhancing core."""
+    enhancing = mask == 3
+    if 0 < enhancing.sum() < min_voxels:
+        mask[enhancing] = 1
+    return mask
 
 
 @torch.inference_mode()
-def predict_mask(model, volumes, device, batch_size=8):
-    batches = []
+def predict_mask(model, volumes, device, batch_size=8, et_min_voxels=0):
+    origin = crop_origin(volumes)
+    cropped = crop_plane(volumes, origin)
+    mask = torch.zeros(volumes.shape[1:], dtype=torch.uint8)
+    target = crop_plane(mask, origin)
     for start in range(0, volumes.shape[1], batch_size):
-        centers = range(start, min(start + batch_size, volumes.shape[1]))
-        inputs = slice_batch(volumes, centers).to(device)
+        stop = min(start + batch_size, volumes.shape[1])
+        inputs = slice_batch(cropped, range(start, stop)).to(device)
         with torch.autocast(device.type, enabled=device.type == "cuda"):
             logits = model(inputs)
-        logits = F.interpolate(logits.float(), size=volumes.shape[-2:], mode="bilinear", align_corners=False)
         labels = logits.argmax(1).cpu().to(torch.uint8)
-        labels[~volumes[:, centers].ne(0).any(0)] = 0
-        batches.append(labels)
-    return torch.cat(batches).numpy()
+        labels[~cropped[:, start:stop].ne(0).any(0)] = 0
+        target[start:stop] = labels
+    return remove_small_enhancement(mask.numpy(), et_min_voxels)
 
 
 def original_orientation(array, reference):
@@ -101,13 +134,13 @@ def measurements(mask, affine):
 
 def lesion_gradcam(model, volumes, mask, center, device, region="whole_tumor"):
     """Explain a region's logit margin within the predicted area on one axial slice."""
-    area = torch.from_numpy(np.isin(mask[center], REGIONS[region])).to(device)
+    origin = crop_origin(volumes)
+    area = torch.from_numpy(np.isin(crop_plane(mask[center], origin), REGIONS[region]).copy()).to(device)
     if not area.any():
         return None
-    inputs = slice_batch(volumes, [center]).to(device)
+    inputs = slice_batch(crop_plane(volumes, origin), [center]).to(device)
     logits, features = model(inputs, return_features=True)
-    logits = F.interpolate(logits, size=area.shape, mode="bilinear", align_corners=False)[0]
-    margin = logits[list(REGIONS[region])].logsumexp(0) - logits[0]
+    margin = logits[0, list(REGIONS[region])].logsumexp(0) - logits[0, 0]
     gradient = torch.autograd.grad(margin[area].mean(), features)[0]
     grad2 = gradient.square()
     denominator = 2 * grad2 + gradient.pow(3) * features.sum(dim=(-2, -1), keepdim=True)
@@ -115,7 +148,12 @@ def lesion_gradcam(model, volumes, mask, center, device, region="whole_tumor"):
     weights = (alpha * gradient.relu()).sum(dim=(-2, -1), keepdim=True)
     activation = (weights * features).sum(1, keepdim=True).relu()
     activation = F.interpolate(activation, size=area.shape, mode="bilinear", align_corners=False)[0, 0]
+    # The map is shown on brain voxels only; upsampled values over empty background carry no anatomy.
+    brain = inputs[0, 1::3].ne(0).any(0)
+    activation = activation * brain
     maximum = activation.max()
     if not torch.isfinite(maximum) or maximum <= 0:
         return None
-    return (activation / maximum).detach().cpu().numpy()
+    heatmap = np.zeros(mask.shape[-2:], dtype=np.float32)
+    crop_plane(heatmap, origin)[:] = (activation / maximum).detach().cpu().numpy()
+    return heatmap
